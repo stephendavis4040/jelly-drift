@@ -73,14 +73,14 @@ tr.me td{background:rgba(255,122,198,.15)}
 <div id="wrap">
   <canvas id="c"></canvas>
   <div id="hud"><div id="score" class="hide">0</div></div>
-  <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 / 5</div><div class="chip hide" id="shd">Shield ready</div></div>
+  <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 bonus</div></div>
 
   <div class="card" id="start">
     <div class="panel">
       <h1>Jelly Drift</h1>
       <p>Pulse through the reef. How deep can you go?</p>
       <p id="who"></p>
-      <p class="tip">Tap or press space to swim up. Catch glowing plankton to earn a bubble shield.</p>
+      <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton for +1 bonus point each.</p>
       <div class="row"><button id="play">Play</button></div>
       <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openSc1">Scores</button></div>
     </div>
@@ -142,11 +142,11 @@ const ro=new ResizeObserver(resize);ro.observe(document.body);resize();
 
 // ---------- creatures ----------
 const CREATURES=[
- {id:'jelly',name:'Jelly',need:0,perk:'Balanced all-rounder',r:14,gap:0,shieldNeed:5,startShield:false},
- {id:'puffer',name:'Puff',need:10,perk:'Starts every dive with a shield',r:15,gap:0,shieldNeed:5,startShield:true},
- {id:'seahorse',name:'Sprig',need:20,perk:'Slim body, smaller hitbox',r:10.5,gap:0,shieldNeed:5,startShield:false},
- {id:'octo',name:'Inky',need:35,perk:'Shield after only 3 plankton',r:14,gap:0,shieldNeed:3,startShield:false},
- {id:'angler',name:'Lumo',need:50,perk:'Its lure lights wider gaps',r:14,gap:16,shieldNeed:5,startShield:false}
+ {id:'jelly',name:'Jelly',need:0,perk:'Balanced all-rounder',r:14,gap:0,grav:1,reach:0},
+ {id:'puffer',name:'Puff',need:10,perk:'Floaty: sinks a little slower',r:15,gap:0,grav:.9,reach:0},
+ {id:'seahorse',name:'Sprig',need:20,perk:'Slim body, smaller hitbox',r:10.5,gap:0,grav:1,reach:0},
+ {id:'octo',name:'Inky',need:35,perk:'Long arms grab plankton from further away',r:14,gap:0,grav:1,reach:14},
+ {id:'angler',name:'Lumo',need:50,perk:'Its lure lights wider gaps',r:14,gap:16,grav:1,reach:0}
 ];
 
 // ---------- saved data ----------
@@ -160,7 +160,7 @@ const isOpen=c=>best>=c.need;
 let cre=CREATURES.find(c=>c.id===sel&&isOpen(c))||CREATURES[0];
 
 const G=1500,PULSE=-430;
-let state='ready',t=0,score=0,plank=0,runPlank=0,shield=false,inv=0,speed=150,reefs=[],foods=[],parts=[],bubbles=[],nextX=0,shake=0;
+let state='ready',t=0,score=0,plank=0,runPlank=0,speed=150,reefs=[],foods=[],parts=[],bubbles=[],nextX=0,shake=0;
 const P={x:0,y:LH*0.45,vy:0,squish:0};
 
 const motes=Array.from({length:50},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,s:Math.random()*.3+.1}));
@@ -169,8 +169,8 @@ const weeds=Array.from({length:14},(_,i)=>({x:i/14,h:60+Math.random()*90,p:Math.
 let ac=null;
 function blip(f,d,type){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.6,ac.currentTime+d);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
-function reset(){t=0;score=0;plank=0;runPlank=0;shield=cre.startShield;inv=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
-function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+plank+' / '+cre.shieldNeed;$('shd').classList.toggle('hide',!shield);}
+function reset(){t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
+function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' bonus';}
 function updWho(){$('who').textContent='Swimming as '+cre.name+' · '+cre.perk;}
 
 function spawnReef(){
@@ -212,7 +212,6 @@ $('again').addEventListener('click',begin);
 
 function hitRect(cx,cy,r,x,y,w,h){const nx=Math.max(x,Math.min(cx,x+w)),ny=Math.max(y,Math.min(cy,y+h));return (cx-nx)**2+(cy-ny)**2<r*r;}
 function die(){
-  if(shield){shield=false;inv=1.2;shake=8;blip(180,.25,'triangle');burst(P.x,P.y,'#7ff6ff',18);P.vy=PULSE*.7;updHud();return;}
   state='over';shake=12;blip(120,.4,'sawtooth');burst(P.x,P.y,'#ff7ac6',26);
   const before=best;const nb=score>best;
   if(nb){best=score;save('jellyBest',best);}
@@ -242,21 +241,20 @@ function update(dt){
   if(state==='ready'){P.x=LW*0.3;P.y=LH*0.45+Math.sin(t*2.4)*12;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
   if(state==='play'){
     speed=Math.min(215,150+score*2.5);
-    P.vy+=G*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
+    P.vy+=G*cre.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
     if(P.y<cre.r){P.y=cre.r;P.vy=0;}
     if(P.y>LH-40-cre.r){P.y=LH-40-cre.r;die();}
     while(nextX<LW+120)spawnReef();
     nextX-=speed*dt;
     for(const r of reefs){r.x-=speed*dt;if(r.amp)r.top=r.base+Math.sin(t*1.6+r.ph)*r.amp;
       if(!r.scored&&r.x+r.w<P.x){r.scored=true;score++;blip(660,.08,'square');updHud();}
-      if(inv<=0&&state==='play'&&(hitRect(P.x,P.y,cre.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,cre.r-2,r.x,r.top+r.gap,r.w,LH)))die();
+      if(state==='play'&&(hitRect(P.x,P.y,cre.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,cre.r-2,r.x,r.top+r.gap,r.w,LH)))die();
     }
     reefs=reefs.filter(r=>r.x>-100);
     for(const f of foods){f.x-=speed*dt;const fy=f.ref?f.y+(f.ref.top-f.ref.base):f.y;f.cy=fy+Math.sin(t*3+f.ph)*5;
-      if(!f.got&&(f.x-P.x)**2+(f.cy-P.y)**2<(cre.r+10)**2){f.got=true;plank++;runPlank++;blip(880,.1,'sine');burst(f.x,f.cy,'#c6ff8a',8);
-        if(plank>=cre.shieldNeed){plank=0;if(!shield){shield=true;blip(520,.3,'triangle');}}updHud();}}
+      if(!f.got&&(f.x-P.x)**2+(f.cy-P.y)**2<(cre.r+10+cre.reach)**2){f.got=true;runPlank++;score++;blip(880,.1,'sine');burst(f.x,f.cy,'#c6ff8a',8);
+        updHud();}}
     foods=foods.filter(f=>f.x>-30&&!f.got);
-    if(inv>0)inv-=dt;
   }
   if(state==='over'){P.vy+=G*.5*dt;P.y=Math.min(LH-40-cre.r,P.y+P.vy*dt);}
   P.squish=Math.max(0,P.squish-dt*3);
@@ -361,9 +359,7 @@ const DRAW={
 function drawPlayer(){
   const tilt=Math.max(-.35,Math.min(.5,P.vy/900));
   ctx.save();ctx.translate(P.x,P.y);ctx.rotate(tilt*.4);
-  if(inv>0&&Math.floor(t*12)%2)ctx.globalAlpha=.45;
   DRAW[cre.id](ctx,P.squish,t);
-  if(shield){ctx.globalAlpha=1;ctx.strokeStyle='rgba(198,255,138,.85)';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,2,30+Math.sin(t*5)*2,0,7);ctx.stroke();ctx.fillStyle='rgba(198,255,138,.1)';ctx.fill();}
   ctx.restore();
 }
 
