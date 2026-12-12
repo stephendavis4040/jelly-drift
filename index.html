@@ -95,7 +95,8 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="newbest"></div>
       <div id="unlockMsg"></div>
       <div id="rankMsg"></div>
-      <div class="row"><button id="again">Swim again</button></div>
+      <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Share score</button></div>
+      <div id="shareMsg" class="tip" role="status"></div>
       <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openSc2">Scores</button></div>
     </div>
   </div>
@@ -253,10 +254,53 @@ function die(){
     $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?'New best on today\u2019s reef!':'');
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
+    $('shareMsg').textContent='';
+    makeCard();
     $('over').classList.remove('hide');
   },650);
 }
 let lastRun=null;
+// ---------- share ----------
+const GAME_URL='https://stephendavis4040.github.io/jelly-drift/';
+let shareText='',shareFile=null;
+function makeCard(){
+  const daily=mode==='daily',sc=score;
+  const d=new Date(),dl=d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'});
+  shareText=daily
+    ?`I scored ${sc} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Same reef for everyone. Can you beat me?`
+    :`I dived ${sc} reef${sc===1?'':'s'} deep in Jelly Drift \u{1FABC} Bet you can’t beat that!`;
+  shareFile=null;
+  try{
+    const c=document.createElement('canvas');c.width=1080;c.height=1080;const X=c.getContext('2d');
+    const g=X.createLinearGradient(0,0,0,1080);g.addColorStop(0,'#0e5a78');g.addColorStop(1,'#041a2e');X.fillStyle=g;X.fillRect(0,0,1080,1080);
+    X.globalAlpha=.08;X.fillStyle='#bff8ff';for(let i=0;i<4;i++){X.beginPath();X.moveTo(i*300-100,0);X.lineTo(i*300+40,0);X.lineTo(i*300+360,1080);X.lineTo(i*300+180,1080);X.fill();}
+    X.globalAlpha=.5;X.fillStyle='#c8faff';for(let i=0;i<40;i++){X.beginPath();X.arc((i*197)%1080,(i*331)%1080,2+(i%3),0,7);X.fill();}
+    X.globalAlpha=1;
+    X.fillStyle='#ff6fa8';X.fillRect(80,820,120,260);X.fillRect(880,760,120,320);
+    X.fillStyle='#4a3f7a';X.fillRect(80,0,120,180);X.fillRect(880,0,120,140);
+    X.textAlign='center';X.fillStyle='#7ff6ff';X.font='700 92px Fredoka, system-ui, sans-serif';
+    X.shadowColor='rgba(127,246,255,.6)';X.shadowBlur=30;X.fillText('Jelly Drift',540,170);X.shadowBlur=0;
+    X.fillStyle='#eafcff';X.font='500 40px Fredoka, system-ui, sans-serif';X.fillText(daily?'Daily dive · '+dl:'Endless dive',540,235);
+    X.save();X.translate(540,420);X.scale(5,5);DRAW[cre.id](X,.3,1.2);X.restore();
+    X.fillStyle='#ffffff';X.font='700 230px Fredoka, system-ui, sans-serif';X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=20;X.fillText(String(sc),540,800);X.shadowBlur=0;
+    X.fillStyle='#ff9cc6';X.font='700 56px Fredoka, system-ui, sans-serif';X.fillText('Can you beat me?',540,880);
+    X.fillStyle='#bfefff';X.font='500 34px Fredoka, system-ui, sans-serif';X.fillText(GAME_URL.replace('https://',''),540,960);
+    c.toBlob(b=>{if(b)shareFile=new File([b],'jelly-drift-score.png',{type:'image/png'});},'image/png');
+  }catch(e){}
+}
+async function doShare(){
+  const msg=$('shareMsg');const full=shareText+' '+GAME_URL;
+  try{
+    if(navigator.share){
+      const data={text:shareText,url:GAME_URL};
+      if(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]}))data.files=[shareFile];
+      await navigator.share(data);msg.textContent='Shared! Now see if they can beat it.';return;
+    }
+  }catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(full);msg.textContent='Copied! Paste it into WhatsApp, a text or anywhere.';}
+  catch(e){msg.textContent=full;}
+}
+$('share').addEventListener('click',doShare);
 function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*160;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c})}}
 
 function update(dt){
