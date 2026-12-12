@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Jelly Drift</title>
+<meta name="description" content="Pulse your jellyfish through the reef. One life, one tap. Can you beat today's daily dive?">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Jelly Drift: can you beat my score?">
+<meta property="og:description" content="Pulse your jellyfish through the reef. One life, one tap. Same reef for everyone in today's daily dive.">
+<meta property="og:url" content="https://stephendavis4040.github.io/jelly-drift/">
+<meta property="og:image" content="https://stephendavis4040.github.io/jelly-drift/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#041a2e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--deep:#041a2e;--glow:#7ff6ff;--pink:#ff7ac6;--lime:#c6ff8a;--ink:#eafcff}
@@ -68,6 +81,11 @@ tr.me td{background:rgba(255,122,198,.15)}
 .nrow button{padding:8px 18px}
 #rankMsg{color:var(--glow);font-weight:700;min-height:1.2em}
 #authRow{margin-bottom:10px}#authRow:empty{display:none}
+#shImg{width:min(220px,60%);height:auto;border-radius:16px;display:block;margin:0 auto 12px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.socials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.socials a,.socials button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:99px;font:700 16px Fredoka,system-ui,sans-serif;text-decoration:none;color:#fff;padding:8px 12px;box-shadow:none}
+.socials a:focus-visible,.socials button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.socials svg{width:20px;height:20px;flex:none}
 .linkish{background:none;box-shadow:none;color:var(--glow);text-decoration:underline;padding:4px;min-height:0;font-size:14px;font-weight:500}
 </style>
 <div id="wrap">
@@ -96,7 +114,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="unlockMsg"></div>
       <div id="rankMsg"></div>
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Share score</button></div>
-      <div id="shareMsg" class="tip" role="status"></div>
+      
       <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openSc2">Scores</button></div>
     </div>
   </div>
@@ -110,6 +128,15 @@ tr.me td{background:rgba(255,122,198,.15)}
     </div>
   </div>
 
+  <div class="modal hide" id="shModal">
+    <div class="box">
+      <h2>Share your score</h2>
+      <img id="shImg" alt="Your Jelly Drift score card" width="1080" height="1080">
+      <div class="socials" id="socials"></div>
+      <div id="shMsg" class="tip" role="status"></div>
+      <div class="row"><button id="closeSh">Done</button></div>
+    </div>
+  </div>
   <div class="modal hide" id="scModal">
     <div class="box">
       <h2>Scoreboard</h2>
@@ -120,6 +147,7 @@ tr.me td{background:rgba(255,122,198,.15)}
         <p class="tip" id="fStatus">Loading friends' scores…</p>
         <div id="fBoard"></div>
         <p class="tip" id="meLine"></p>
+        <div id="delBox" class="hide"><p>Delete your account? This removes your name and scores from the friends board and today’s board, and deletes your sign-in. It can’t be undone.</p><div class="row"><button class="alt" id="delNo">Keep it</button><button id="delYes" style="background:#ff7a8a;box-shadow:none">Delete</button></div></div>
       </div>
       <div id="paneD" class="hide">
         <p class="tip" id="dStatus"></p>
@@ -134,6 +162,7 @@ tr.me td{background:rgba(255,122,198,.15)}
         <div id="confirm" class="hide"><p>Clear your runs? Unlocks and the friends board stay.</p><div class="row"><button class="alt" id="noClr">Keep</button><button id="yesClr">Clear</button></div></div>
       </div>
       <div class="row"><button id="closeSc">Done</button></div>
+      <p class="tip"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--glow)">Privacy policy</a></p>
     </div>
   </div>
 </div>
@@ -198,7 +227,7 @@ function spawnReef(){
   nextX+=220;
 }
 
-const modalOpen=()=>!$('crModal').classList.contains('hide')||!$('scModal').classList.contains('hide');
+const modalOpen=()=>['crModal','scModal','shModal'].some(id=>!$(id).classList.contains('hide'));
 function begin(m){
   if(m==='endless'||m==='daily')mode=m;
   if(mode==='daily'){curDay=dayKey();drng=seeded('jelly-drift-'+curDay);}
@@ -254,7 +283,6 @@ function die(){
     $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?'New best on today\u2019s reef!':'');
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
-    $('shareMsg').textContent='';
     makeCard();
     $('over').classList.remove('hide');
   },650);
@@ -288,19 +316,43 @@ function makeCard(){
     c.toBlob(b=>{if(b)shareFile=new File([b],'jelly-drift-score.png',{type:'image/png'});},'image/png');
   }catch(e){}
 }
-async function doShare(){
-  const msg=$('shareMsg');const full=shareText+' '+GAME_URL;
-  try{
-    if(navigator.share){
-      const data={text:shareText,url:GAME_URL};
-      if(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]}))data.files=[shareFile];
-      await navigator.share(data);msg.textContent='Shared! Now see if they can beat it.';return;
-    }
-  }catch(e){if(e&&e.name==='AbortError')return;}
-  try{await navigator.clipboard.writeText(full);msg.textContent='Copied! Paste it into WhatsApp, a text or anywhere.';}
-  catch(e){msg.textContent=full;}
+const ICON={
+ fb:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8V6.2c0-.8.2-1.2 1.4-1.2H17V2h-2.6C11.6 2 10.8 3.5 10.8 6v2H8.5v3h2.3v11H14V11h2.6l.4-3z"/></svg>',
+ wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 .9-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg>',
+ tg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 4.3 18.4 19c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.2.2-.5.5-1 .5l.3-4.8L18 6.4c.4-.3-.1-.5-.6-.2L6.6 13l-4.6-1.4c-1-.3-1-1 .2-1.5L20.2 3c.8-.3 1.6.2 1.3 1.3z"/></svg>',
+ rd:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12.1a2.2 2.2 0 0 0-3.7-1.6 10.7 10.7 0 0 0-5.7-1.8l1-4.6 3.2.7a1.6 1.6 0 1 0 .2-1l-3.6-.8a.5.5 0 0 0-.6.4l-1.1 5.3a10.8 10.8 0 0 0-5.8 1.8 2.2 2.2 0 1 0-2.4 3.6v.6c0 3.3 3.8 5.9 8.5 5.9s8.5-2.6 8.5-5.9v-.6a2.2 2.2 0 0 0 1.5-2zM7.5 13.6a1.6 1.6 0 1 1 3.2 0 1.6 1.6 0 0 1-3.2 0zm8.9 4.2c-1.1 1.1-3.2 1.2-4.4 1.2s-3.3-.1-4.4-1.2a.4.4 0 0 1 .6-.6c.7.7 2.2 1 3.8 1s3.1-.3 3.8-1a.4.4 0 0 1 .6.6zm-.3-2.6a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.2z"/></svg>',
+ dl:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v2H4z"/></svg>',
+ cp:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V3h13v13h-4v4H3V7zm2 0h7v7h2V5h-9zM5 9v9h10V9z"/></svg>',
+ more:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 16a3 3 0 0 0-2.2 1l-7-3.6a3 3 0 0 0 0-1.8l7-3.6A3 3 0 1 0 15 6l-7 3.6a3 3 0 1 0 0 4.8l7 3.6A3 3 0 1 0 18 16z"/></svg>'
+};
+let shImgUrl='';
+function openShare(){
+  const t=encodeURIComponent(shareText),u=encodeURIComponent(GAME_URL),tu=encodeURIComponent(shareText+' '+GAME_URL);
+  const links=[
+    ['Facebook','#1877f2',ICON.fb,'https://www.facebook.com/sharer/sharer.php?u='+u],
+    ['WhatsApp','#1fa855',ICON.wa,'https://wa.me/?text='+tu],
+    ['X','#000000',ICON.x,'https://twitter.com/intent/tweet?text='+t+'&url='+u],
+    ['Telegram','#229ed9',ICON.tg,'https://t.me/share/url?url='+u+'&text='+t],
+    ['Reddit','#ff4500',ICON.rd,'https://www.reddit.com/submit?url='+u+'&title='+t]
+  ];
+  let h=links.map(([n,c,i,href])=>`<a href="${href}" target="_blank" rel="noopener" style="background:${c}">${i}${n}</a>`).join('');
+  h+=`<button type="button" id="shSave" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">${ICON.dl}Save picture</button>`;
+  h+=`<button type="button" id="shCopy" style="background:#2a6f8a">${ICON.cp}Copy message</button>`;
+  if(navigator.share)h+=`<button type="button" id="shMore" style="background:#3c4f8a">${ICON.more}More apps</button>`;
+  $('socials').innerHTML=h;
+  $('shMsg').textContent='Facebook only shares the link, so add your score in the post. For Instagram or TikTok, save the picture and post it from the app.';
+  if(shImgUrl){URL.revokeObjectURL(shImgUrl);shImgUrl='';}
+  if(shareFile){shImgUrl=URL.createObjectURL(shareFile);$('shImg').src=shImgUrl;$('shImg').classList.remove('hide');}else $('shImg').classList.add('hide');
+  $('shSave').onclick=()=>{if(!shareFile){$('shMsg').textContent='The picture isn’t ready yet, try again in a second.';return;}
+    const a=document.createElement('a');a.href=shImgUrl;a.download='jelly-drift-score.png';document.body.append(a);a.click();a.remove();
+    $('shMsg').textContent='Saved! On a phone you can also press and hold the picture to save it.';};
+  $('shCopy').onclick=async()=>{const full=shareText+' '+GAME_URL;try{await navigator.clipboard.writeText(full);$('shMsg').textContent='Copied! Paste it anywhere.';}catch(e){$('shMsg').textContent=full;}};
+  if($('shMore'))$('shMore').onclick=async()=>{try{const d={text:shareText,url:GAME_URL};if(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]}))d.files=[shareFile];await navigator.share(d);}catch(e){}};
+  $('shModal').classList.remove('hide');$('closeSh').focus({preventScroll:true});
 }
-$('share').addEventListener('click',doShare);
+$('closeSh').addEventListener('click',()=>$('shModal').classList.add('hide'));
+$('share').addEventListener('click',openShare);
 function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*160;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c})}}
 
 function update(dt){
@@ -506,6 +558,7 @@ function renderFriends(){
   if(myName&&!editingName){ml.append('Playing as '+myName+' ');const b=document.createElement('button');b.type='button';b.className='linkish';b.textContent='Change name';b.onclick=()=>{editingName=true;$('nameIn').value=myName;renderFriends();$('nameIn').focus();};ml.append(b);}
   else if(!myName)ml.textContent='Add a name so friends can see your scores.';
   const so=document.createElement('button');so.type='button';so.className='linkish';so.textContent='Sign out';so.onclick=()=>auth.signOut();ml.append(document.createElement('br'),so);
+  const del=document.createElement('button');del.type='button';del.className='linkish';del.textContent='Delete my account';del.onclick=()=>{$('delBox').classList.remove('hide');};ml.append(' \u00b7 ',del);
 }
 $('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);postDaily();renderFriends();});
 function postBest(force){
@@ -551,6 +604,25 @@ function renderDaily(){
   bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
     dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
+async function deleteAccount(){
+  const st=$('fStatus');if(!authUser)return;
+  st.textContent='Deleting\u2026';
+  try{
+    await db.doc('players/'+myId).delete();
+    await db.doc('daily/'+dayKey()+'/scores/'+myId).delete();
+  }catch(e){}
+  try{await authUser.delete();}
+  catch(e){
+    if(e&&e.code==='auth/requires-recent-login'){
+      try{await authUser.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());await authUser.delete();}
+      catch(e2){st.textContent='Couldn\u2019t finish deleting. Sign in again and retry.';return;}
+    }else{st.textContent='Couldn\u2019t finish deleting ('+(e&&e.code||'error')+'). Try again.';return;}
+  }
+  myName='';save('jdName','');$('delBox').classList.add('hide');
+  st.textContent='Your account and scores have been deleted.';
+}
+$('delNo').addEventListener('click',()=>$('delBox').classList.add('hide'));
+$('delYes').addEventListener('click',deleteAccount);
 // ---- Firebase setup: paste your own config from the Firebase console here ----
 const firebaseConfig={
   apiKey:"AIzaSyC1PJdEBca7h_RJAlO7bNWoQz9cqq4EPok",
@@ -601,6 +673,7 @@ $('yesClr').addEventListener('click',()=>{scores=[];lastRun=null;save('jdScores'
 
 updWho();updDailyTip();
 fbInit();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let last=performance.now();
 function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();if(!$('crModal').classList.contains('hide'))drawPreviews();requestAnimationFrame(loop);}
 reset();requestAnimationFrame(loop);
