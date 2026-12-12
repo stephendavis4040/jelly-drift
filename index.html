@@ -81,7 +81,8 @@ tr.me td{background:rgba(255,122,198,.15)}
       <p>Pulse through the reef. How deep can you go?</p>
       <p id="who"></p>
       <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton for +1 bonus point each.</p>
-      <div class="row"><button id="play">Play</button></div>
+      <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button></div>
+      <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
       <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openSc1">Scores</button></div>
     </div>
   </div>
@@ -89,6 +90,7 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div class="card hide" id="over">
     <div class="panel box">
       <h2>Washed up!</h2>
+      <p class="tip" id="modeLine" style="margin-top:-6px"></p>
       <div class="stats"><div><b id="fs">0</b><span>Score</span></div><div><b id="fb">0</b><span>Best</span></div></div>
       <div id="newbest"></div>
       <div id="unlockMsg"></div>
@@ -110,13 +112,18 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div class="modal hide" id="scModal">
     <div class="box">
       <h2>Scoreboard</h2>
-      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">Friends</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">Friends</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
       <div id="paneF">
         <div id="authRow"></div>
         <form id="nameForm" class="hide"><label for="nameIn">Your name on the friends board</label><div class="nrow"><input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="e.g. Stephen"><button type="submit">Save</button></div></form>
         <p class="tip" id="fStatus">Loading friends' scores…</p>
         <div id="fBoard"></div>
         <p class="tip" id="meLine"></p>
+      </div>
+      <div id="paneD" class="hide">
+        <p class="tip" id="dStatus"></p>
+        <div id="dBoard"></div>
+        <p class="tip">Today’s daily dive. Everyone gets the same reef, and it changes at midnight.</p>
       </div>
       <div id="paneM" class="hide">
         <div id="board"></div>
@@ -173,18 +180,27 @@ function reset(){t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];part
 function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' bonus';}
 function updWho(){$('who').textContent='Swimming as '+cre.name+' · '+cre.perk;}
 
+function dayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
+  let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let mode='endless',drng=Math.random,curDay=dayKey();
+const rnd=()=>mode==='daily'?drng():Math.random();
+let dailyLocal=load('jdDaily',{day:'',best:0});if(!dailyLocal||dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};
+function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};$('dailyTip').textContent=dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!';}
 function spawnReef(){
   const gap=Math.max(140,180-score*1.5)+cre.gap;
-  const top=90+Math.random()*(LH-260-gap);
-  const moving=score>=12&&Math.random()<.5;
-  const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+Math.random()*25:0,ph:Math.random()*6,scored:false,seed:Math.random()};
+  const top=90+rnd()*(LH-260-gap);
+  const moving=score>=12&&rnd()<.5;
+  const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+rnd()*25:0,ph:rnd()*6,scored:false,seed:rnd()};
   reefs.push(r);
-  if(Math.random()<.55)foods.push({x:nextX+r.w/2+(Math.random()<.5?0:110),y:top+gap/2+(Math.random()-.5)*gap*.4,ref:Math.random()<.5?r:null,got:false,ph:Math.random()*6});
+  if(rnd()<.55)foods.push({x:nextX+r.w/2+(rnd()<.5?0:110),y:top+gap/2+(rnd()-.5)*gap*.4,ref:rnd()<.5?r:null,got:false,ph:rnd()*6});
   nextX+=220;
 }
 
 const modalOpen=()=>!$('crModal').classList.contains('hide')||!$('scModal').classList.contains('hide');
-function begin(){
+function begin(m){
+  if(m==='endless'||m==='daily')mode=m;
+  if(mode==='daily'){curDay=dayKey();drng=seeded('jelly-drift-'+curDay);}
   $('start').classList.add('hide');$('over').classList.add('hide');
   reset();state='play';$('score').classList.remove('hide');$('chips').classList.remove('hide');pulse();
 }
@@ -197,7 +213,7 @@ function input(e){
   if(modalOpen())return;
   if(e.target.closest&&e.target.closest('button,.panel'))return;
   e.preventDefault();
-  if(state==='ready')begin();else if(state==='play')pulse();
+  if(state==='ready')begin('endless');else if(state==='play')pulse();
 }
 $('wrap').addEventListener('pointerdown',input);
 addEventListener('keydown',e=>{
@@ -207,8 +223,9 @@ addEventListener('keydown',e=>{
   e.preventDefault();
   if(state==='play')pulse();else if(state==='ready'||($('over').classList.contains('hide')===false))begin();
 });
-$('play').addEventListener('click',begin);
-$('again').addEventListener('click',begin);
+$('play').addEventListener('click',()=>begin('endless'));
+$('daily').addEventListener('click',()=>begin('daily'));
+$('again').addEventListener('click',()=>begin());
 
 function hitRect(cx,cy,r,x,y,w,h){const nx=Math.max(x,Math.min(cx,x+w)),ny=Math.max(y,Math.min(cy,y+h));return (cx-nx)**2+(cy-ny)**2<r*r;}
 function die(){
@@ -217,17 +234,23 @@ function die(){
   if(nb){best=score;save('jellyBest',best);}
   life.games++;life.plankton+=runPlank;save('jdLife',life);
   lastRun=null;
-  if(score>0){const d=new Date(),rec={s:score,c:cre.id,d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
+  if(score>0){const d=new Date(),rec={s:score,c:cre.id,m:mode==='daily'?'d':'e',d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
+  let dnb=false;
+  if(mode==='daily'){if(dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};if(score>dailyLocal.best){dailyLocal.best=score;dnb=true;save('jdDaily',dailyLocal);postDaily();}}
   const fresh=CREATURES.filter(c=>c.need>before&&c.need<=best);
   if(nb)postBest(false);
   let rm='';
-  if(db&&fReady){
+  if(mode==='daily'&&db&&dReady&&myName&&dailyLocal.best>0){const others=dPlayers.filter(p=>p.id!==myId);const myB=dailyLocal.best;
+    rm=others.length?`You\u2019re #${others.filter(p=>p.best>myB).length+1} of ${others.length+1} on today\u2019s dive`:'You\u2019re first on today\u2019s dive. Tell your friends!';
+    const ahead=others.filter(p=>p.best>myB).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` · ${ahead.best-myB+1} to beat ${ahead.name}`;}
+  else if(mode!=='daily'&&db&&fReady){
     if(!myName)rm='Add your name in Scores to join the friends board.';
     else{const others=players.filter(p=>p.id!==myId);if(others.length){const r=others.filter(p=>p.best>best).length+1;rm=`You’re #${r} of ${others.length+1} on the friends board`;const ahead=others.filter(p=>p.best>best).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` · ${ahead.best-best+1} to beat ${ahead.name}`;}}
   }
   setTimeout(()=>{
     $('fs').textContent=score;$('fb').textContent=best;
-    $('newbest').textContent=nb&&score>0?'New best depth!':'';
+    $('modeLine').textContent=mode==='daily'?'Daily dive \u00b7 today\u2019s best '+dailyLocal.best:'Endless dive';
+    $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?'New best on today\u2019s reef!':'');
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
     $('over').classList.remove('hide');
@@ -414,7 +437,7 @@ $('closeCr').addEventListener('click',()=>{$('crModal').classList.add('hide');if
 function renderBoard(){
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   $('board').innerHTML=scores.length?`<table><thead><tr><th>#</th><th>Score</th><th>Creature</th><th>Date</th></tr></thead><tbody>${
-    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}</td><td>${String(r.d).replace(/[<>&"']/g,'')}</td></tr>`).join('')}</tbody></table>`
+    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}${r.m==='d'?' \u00b7 daily':''}</td><td>${String(r.d).replace(/[<>&"']/g,'')}</td></tr>`).join('')}</tbody></table>`
     :'<p class="empty">No dives yet. Play a round to set your first score.</p>';
   $('life').innerHTML=`<span>Dives: <b>${+life.games||0}</b></span><span>Plankton caught: <b>${+life.plankton||0}</b></span>`;
   $('confirm').classList.add('hide');
@@ -440,7 +463,7 @@ function renderFriends(){
   else if(!myName)ml.textContent='Add a name so friends can see your scores.';
   const so=document.createElement('button');so.type='button';so.className='linkish';so.textContent='Sign out';so.onclick=()=>auth.signOut();ml.append(document.createElement('br'),so);
 }
-$('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);renderFriends();});
+$('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);postDaily();renderFriends();});
 function postBest(force){
   if(!db||!myId||!myName||posting)return;
   if(!fReady)return;
@@ -451,6 +474,38 @@ function postBest(force){
   db.doc('players/'+myId).set({name:myName,best:nb,creature:cre.id,at:Date.now()})
     .catch(()=>{$('fStatus').textContent='Couldn’t save to the friends board. Ask the game’s owner for Contributor access.';})
     .finally(()=>{posting=false;});
+}
+let dPlayers=[],dReady=false,dUnsub=null,dDay='',dPosting=false;
+function postDaily(){
+  if(!db||!myId||!myName||dPosting||!dReady||dDay!==dailyLocal.day||dailyLocal.best<=0)return;
+  const mine=dPlayers.find(p=>p.id===myId);
+  if(mine&&mine.best>=dailyLocal.best&&mine.name===myName)return;
+  dPosting=true;
+  db.doc('daily/'+dDay+'/scores/'+myId).set({name:myName,best:Math.max(dailyLocal.best,mine?mine.best:0),creature:cre.id,at:Date.now()})
+    .catch(()=>{$('dStatus').textContent='Couldn\u2019t save today\u2019s score. Check your connection.';})
+    .finally(()=>{dPosting=false;});
+}
+function subDaily(){
+  const k=dayKey();
+  if(!db||!authUser){if(dUnsub){dUnsub();dUnsub=null;}dPlayers=[];dReady=false;dDay='';return;}
+  if(dUnsub&&dDay===k)return;
+  if(dUnsub){dUnsub();dUnsub=null;}
+  dDay=k;dReady=false;dPlayers=[];
+  dUnsub=db.collection('daily/'+k+'/scores').orderBy('best','desc').limit(50).onSnapshot(snap=>{
+    dPlayers=snap.docs.map(d=>{const x=d.data()||{};return {id:d.id,name:String(x.name||'Player').slice(0,16),best:Math.max(0,Math.floor(+x.best||0)),creature:String(x.creature||'jelly')};}).filter(p=>p.best>0).sort((a,b)=>b.best-a.best);
+    if(!snap.metadata.fromCache){dReady=true;postDaily();}
+    renderDaily();
+  },err=>{$('dStatus').textContent='Couldn\u2019t load today\u2019s board ('+(err&&err.code||'error')+').';});
+}
+function renderDaily(){
+  const st=$('dStatus'),bd=$('dBoard');
+  if(!db){st.textContent='The friends board isn\u2019t set up yet.';bd.innerHTML='';return;}
+  if(!authUser){st.textContent='Sign in on the Friends tab to see today\u2019s scores.';bd.innerHTML='';return;}
+  if(!dReady){st.textContent='Loading today\u2019s scores\u2026';return;}
+  const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
+  st.textContent=dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!';
+  bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
+    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
 // ---- Firebase setup: paste your own config from the Firebase console here ----
 const firebaseConfig={
@@ -487,19 +542,20 @@ function fbInit(){
         renderFriends();
       },err=>{clearTimeout(timer);$('fStatus').textContent='Couldn\u2019t load the friends board ('+(err&&err.code||'error')+').';});
     }
+    subDaily();renderDaily();
     renderFriends();
   });
 }
-function setTab(f){$('tabF').classList.toggle('on',f);$('tabM').classList.toggle('on',!f);$('tabF').setAttribute('aria-selected',f);$('tabM').setAttribute('aria-selected',!f);$('paneF').classList.toggle('hide',!f);$('paneM').classList.toggle('hide',f);}
-$('tabF').addEventListener('click',()=>setTab(true));$('tabM').addEventListener('click',()=>setTab(false));
-function openSc(){renderBoard();renderFriends();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
+function setTab(n){for(const k of ['F','D','M']){const on=k===n;$('tab'+k).classList.toggle('on',on);$('tab'+k).setAttribute('aria-selected',on);$('pane'+k).classList.toggle('hide',!on);}}
+for(const k of ['F','D','M'])$('tab'+k).addEventListener('click',()=>setTab(k));
+function openSc(){subDaily();renderBoard();renderFriends();renderDaily();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
 $('openSc1').addEventListener('click',openSc);$('openSc2').addEventListener('click',openSc);
 $('closeSc').addEventListener('click',()=>$('scModal').classList.add('hide'));
 $('clearSc').addEventListener('click',()=>$('confirm').classList.remove('hide'));
 $('noClr').addEventListener('click',()=>$('confirm').classList.add('hide'));
 $('yesClr').addEventListener('click',()=>{scores=[];lastRun=null;save('jdScores',scores);renderBoard();});
 
-updWho();
+updWho();updDailyTip();
 fbInit();
 let last=performance.now();
 function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();if(!$('crModal').classList.contains('hide'))drawPreviews();requestAnimationFrame(loop);}
