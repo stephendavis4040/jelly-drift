@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Jelly Drift friends board: anyone signed in can read it,
+    // each player can only write their own row.
+    match /players/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'best', 'creature', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 16
+        && request.resource.data.best is int
+        && request.resource.data.best >= 0
+        && request.resource.data.best <= 100000
+        && request.resource.data.creature is string
+        && request.resource.data.creature.size() <= 12
+        && request.resource.data.at is int;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Daily dive: one board per day, same checks as above.
+    match /daily/{day}/scores/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && day.size() == 10
+        && request.resource.data.keys().hasOnly(['name', 'best', 'creature', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 16
+        && request.resource.data.best is int
+        && request.resource.data.best >= 0
+        && request.resource.data.best <= 100000
+        && request.resource.data.creature is string
+        && request.resource.data.creature.size() <= 12
+        && request.resource.data.at is int;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
