@@ -140,14 +140,14 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div class="modal hide" id="scModal">
     <div class="box">
       <h2>Scoreboard</h2>
-      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">Friends</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">World</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
       <div id="paneF">
         <div id="authRow"></div>
-        <form id="nameForm" class="hide"><label for="nameIn">Your name on the friends board</label><div class="nrow"><input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="e.g. Stephen"><button type="submit">Save</button></div></form>
-        <p class="tip" id="fStatus">Loading friends' scores…</p>
+        <form id="nameForm" class="hide"><label for="nameIn">Your name on the leaderboard</label><div class="nrow"><input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="e.g. Stephen"><button type="submit">Save</button></div></form>
+        <p class="tip" id="fStatus">Loading the world leaderboard…</p>
         <div id="fBoard"></div>
         <p class="tip" id="meLine"></p>
-        <div id="delBox" class="hide"><p>Delete your account? This removes your name and scores from the friends board and today’s board, and deletes your sign-in. It can’t be undone.</p><div class="row"><button class="alt" id="delNo">Keep it</button><button id="delYes" style="background:#ff7a8a;box-shadow:none">Delete</button></div></div>
+        <div id="delBox" class="hide"><p>Delete your account? This removes your name and scores from the world board and today’s board, and deletes your sign-in. It can’t be undone.</p><div class="row"><button class="alt" id="delNo">Keep it</button><button id="delYes" style="background:#ff7a8a;box-shadow:none">Delete</button></div></div>
       </div>
       <div id="paneD" class="hide">
         <p class="tip" id="dStatus"></p>
@@ -159,7 +159,7 @@ tr.me td{background:rgba(255,122,198,.15)}
         <div class="lifetime" id="life"></div>
         <p class="tip">Your own runs are saved on this device.</p>
         <div class="row"><button class="alt" id="clearSc">Clear my runs</button></div>
-        <div id="confirm" class="hide"><p>Clear your runs? Unlocks and the friends board stay.</p><div class="row"><button class="alt" id="noClr">Keep</button><button id="yesClr">Clear</button></div></div>
+        <div id="confirm" class="hide"><p>Clear your runs? Unlocks and the leaderboards stay.</p><div class="row"><button class="alt" id="noClr">Keep</button><button id="yesClr">Clear</button></div></div>
       </div>
       <div class="row"><button id="closeSc">Done</button></div>
       <p class="tip"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--glow)">Privacy policy</a></p>
@@ -274,8 +274,11 @@ function die(){
     rm=others.length?`You\u2019re #${others.filter(p=>p.best>myB).length+1} of ${others.length+1} on today\u2019s dive`:'You\u2019re first on today\u2019s dive. Tell your friends!';
     const ahead=others.filter(p=>p.best>myB).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` · ${ahead.best-myB+1} to beat ${ahead.name}`;}
   else if(mode!=='daily'&&db&&fReady){
-    if(!myName)rm='Add your name in Scores to join the friends board.';
-    else{const others=players.filter(p=>p.id!==myId);if(others.length){const r=others.filter(p=>p.best>best).length+1;rm=`You’re #${r} of ${others.length+1} on the friends board`;const ahead=others.filter(p=>p.best>best).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` · ${ahead.best-best+1} to beat ${ahead.name}`;}}
+    if(!myName)rm='Add your name in Scores to join the world leaderboard.';
+    else{const others=players.filter(p=>p.id!==myId);const r=others.filter(p=>p.best>best).length+1;
+      if(others.length>=99&&r>100)rm='Outside the world top 100 for now. Keep diving!';
+      else if(others.length){rm=`You\u2019re #${r} in the world`;const ahead=others.filter(p=>p.best>best).sort((x,y)=>x.best-y.best)[0];if(ahead)rm+=` \u00b7 ${ahead.best-best+1} to beat ${ahead.name}`;}
+      else rm='You\u2019re #1 in the world. For now\u2026';}
   }
   setTimeout(()=>{
     $('fs').textContent=score;$('fb').textContent=best;
@@ -357,7 +360,7 @@ function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Mat
 
 function update(dt){
   t+=dt;
-  if(state==='ready'){P.x=LW*0.3;P.y=LH*0.45+Math.sin(t*2.4)*12;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
+  if(state==='ready'){P.x=LW*0.5;P.y=LH*0.8+Math.sin(t*2.4)*10;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
   if(state==='play'){
     speed=Math.min(215,150+score*2.5);
     P.vy+=G*cre.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
@@ -541,73 +544,82 @@ function renderBoard(){
 // ---------- friends board (shared) ----------
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db=null,myId=null,players=[],fReady=false,fFail=false,posting=false,remoteBest=null,myName=load('jdName',''),editingName=false;
+let myDoc=null,myReady=false,mySub=null;
+const CC=(()=>{const l=(navigator.languages&&navigator.languages[0])||navigator.language||'';const m=/-([A-Za-z]{2})(?:-|$)/.exec(l);return m?m[1].toUpperCase():'';})();
+const flag=cc=>/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0)))+' ':'';
+const toPlayer=d=>{const x=d.data()||{};const cc=String(x.cc||'').toUpperCase();return {id:d.id,name:String(x.name||'Player').slice(0,16),best:Math.max(0,Math.floor(+x.best||0)),creature:String(x.creature||'jelly'),cc:/^[A-Z]{2}$/.test(cc)?cc:''};};
 if(typeof myName!=='string')myName='';
 function myRank(){const i=players.findIndex(p=>p.id===myId);return i<0?null:i+1;}
 function renderFriends(){
   const nf=$('nameForm'),st=$('fStatus'),ar=$('authRow');ar.innerHTML='';
-  if(!db){nf.classList.add('hide');st.textContent=fFail?'The friends board isn\u2019t set up yet. Your own runs still save.':'Connecting\u2026';$('fBoard').innerHTML='';$('meLine').textContent='';return;}
-  if(!authUser){nf.classList.add('hide');$('fBoard').innerHTML='';$('meLine').textContent='';st.textContent='Sign in with Google to see your friends\u2019 scores and post yours.';
+  if(!db){nf.classList.add('hide');st.textContent=fFail?'The leaderboard isn\u2019t set up yet. Your own runs still save.':'Connecting\u2026';$('fBoard').innerHTML='';$('meLine').textContent='';return;}
+  if(!authUser){nf.classList.add('hide');$('fBoard').innerHTML='';$('meLine').textContent='';st.textContent='Sign in with Google to join the world leaderboard and see how you rank.';
     const b=document.createElement('button');b.type='button';b.textContent='Sign in with Google';b.onclick=signIn;ar.append(b);return;}
   nf.classList.toggle('hide',!!myName&&!editingName);
-  if(!fReady){st.textContent='Loading friends’ scores…';return;}
-  st.textContent=players.length?'Everyone’s best dive':'No one is on the board yet. Set a name and play a round!';
+  if(!fReady){st.textContent='Loading the world leaderboard…';return;}
+  st.textContent=players.length?'Top 100 divers in the world':'No one is on the board yet. Set a name and play a round!';
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   $('fBoard').innerHTML=players.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
-    players.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+    players.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
   const ml=$('meLine');ml.innerHTML='';
+  if(myDoc&&(+myDoc.best||0)>0&&!players.some(p=>p.id===myId))ml.append('Your best: '+Math.floor(+myDoc.best)+' \u00b7 not in the top 100 yet. Keep diving!',document.createElement('br'));
   if(myName&&!editingName){ml.append('Playing as '+myName+' ');const b=document.createElement('button');b.type='button';b.className='linkish';b.textContent='Change name';b.onclick=()=>{editingName=true;$('nameIn').value=myName;renderFriends();$('nameIn').focus();};ml.append(b);}
-  else if(!myName)ml.textContent='Add a name so friends can see your scores.';
+  else if(!myName)ml.textContent='Add a name to put your scores on the world board.';
   const so=document.createElement('button');so.type='button';so.className='linkish';so.textContent='Sign out';so.onclick=()=>auth.signOut();ml.append(document.createElement('br'),so);
   const del=document.createElement('button');del.type='button';del.className='linkish';del.textContent='Delete my account';del.onclick=()=>{$('delBox').classList.remove('hide');};ml.append(' \u00b7 ',del);
 }
 $('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);postDaily();renderFriends();});
 function postBest(force){
   if(!db||!myId||!myName||posting)return;
-  if(!fReady)return;
-  const nb=Math.max(best,remoteBest||0);
-  const mine=players.find(p=>p.id===myId);
-  if(!force&&mine&&mine.best>=nb&&mine.name===myName)return;
+  if(!myReady)return;
+  const rb=myDoc?Math.max(0,Math.floor(+myDoc.best||0)):0;
+  const nb=Math.max(best,rb);
+  if(nb<=0&&!force)return;
+  if(!force&&myDoc&&rb>=nb&&myDoc.name===myName&&(myDoc.cc||'')===CC)return;
   posting=true;
-  db.doc('players/'+myId).set({name:myName,best:nb,creature:cre.id,at:Date.now()})
-    .catch(()=>{$('fStatus').textContent='Couldn’t save to the friends board. Ask the game’s owner for Contributor access.';})
+  db.doc('players/'+myId).set({name:myName,best:nb,creature:(myDoc&&rb>=best&&myDoc.creature)?String(myDoc.creature):cre.id,cc:CC,at:Date.now()})
+    .catch(()=>{$('fStatus').textContent='Couldn’t save to the leaderboard. Check your connection.';})
     .finally(()=>{posting=false;});
 }
-let dPlayers=[],dReady=false,dUnsub=null,dDay='',dPosting=false;
+let dPlayers=[],dReady=false,dUnsub=null,dDay='',dPosting=false,dMine=null,dMineReady=false,dMineSub=null;
 function postDaily(){
-  if(!db||!myId||!myName||dPosting||!dReady||dDay!==dailyLocal.day||dailyLocal.best<=0)return;
-  const mine=dPlayers.find(p=>p.id===myId);
-  if(mine&&mine.best>=dailyLocal.best&&mine.name===myName)return;
+  if(!db||!myId||!myName||dPosting||!dMineReady||dDay!==dailyLocal.day||dailyLocal.best<=0)return;
+  const mb=dMine?Math.max(0,Math.floor(+dMine.best||0)):0;
+  if(dMine&&mb>=dailyLocal.best&&dMine.name===myName)return;
   dPosting=true;
-  db.doc('daily/'+dDay+'/scores/'+myId).set({name:myName,best:Math.max(dailyLocal.best,mine?mine.best:0),creature:cre.id,at:Date.now()})
+  db.doc('daily/'+dDay+'/scores/'+myId).set({name:myName,best:Math.max(dailyLocal.best,mb),creature:cre.id,cc:CC,at:Date.now()})
     .catch(()=>{$('dStatus').textContent='Couldn\u2019t save today\u2019s score. Check your connection.';})
     .finally(()=>{dPosting=false;});
 }
 function subDaily(){
   const k=dayKey();
-  if(!db||!authUser){if(dUnsub){dUnsub();dUnsub=null;}dPlayers=[];dReady=false;dDay='';return;}
+  if(!db||!authUser){if(dUnsub){dUnsub();dUnsub=null;}if(dMineSub){dMineSub();dMineSub=null;}dPlayers=[];dReady=false;dDay='';dMine=null;dMineReady=false;return;}
   if(dUnsub&&dDay===k)return;
   if(dUnsub){dUnsub();dUnsub=null;}
-  dDay=k;dReady=false;dPlayers=[];
-  dUnsub=db.collection('daily/'+k+'/scores').orderBy('best','desc').limit(50).onSnapshot(snap=>{
-    dPlayers=snap.docs.map(d=>{const x=d.data()||{};return {id:d.id,name:String(x.name||'Player').slice(0,16),best:Math.max(0,Math.floor(+x.best||0)),creature:String(x.creature||'jelly')};}).filter(p=>p.best>0).sort((a,b)=>b.best-a.best);
-    if(!snap.metadata.fromCache){dReady=true;postDaily();}
+  if(dMineSub){dMineSub();dMineSub=null;}
+  dDay=k;dReady=false;dPlayers=[];dMine=null;dMineReady=false;
+  dMineSub=db.doc('daily/'+k+'/scores/'+myId).onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;dMine=s.exists?s.data():null;dMineReady=true;postDaily();},()=>{});
+  dUnsub=db.collection('daily/'+k+'/scores').orderBy('best','desc').limit(100).onSnapshot(snap=>{
+    dPlayers=snap.docs.map(toPlayer).filter(p=>p.best>0).sort((a,b)=>b.best-a.best);
+    if(!snap.metadata.fromCache){dReady=true;}
     renderDaily();
   },err=>{$('dStatus').textContent='Couldn\u2019t load today\u2019s board ('+(err&&err.code||'error')+').';});
 }
 function renderDaily(){
   const st=$('dStatus'),bd=$('dBoard');
-  if(!db){st.textContent='The friends board isn\u2019t set up yet.';bd.innerHTML='';return;}
-  if(!authUser){st.textContent='Sign in on the Friends tab to see today\u2019s scores.';bd.innerHTML='';return;}
+  if(!db){st.textContent='The leaderboard isn\u2019t set up yet.';bd.innerHTML='';return;}
+  if(!authUser){st.textContent='Sign in on the World tab to see today\u2019s scores.';bd.innerHTML='';return;}
   if(!dReady){st.textContent='Loading today\u2019s scores\u2026';return;}
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   st.textContent=dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!';
   bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
-    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
 async function deleteAccount(){
   const st=$('fStatus');if(!authUser)return;
   st.textContent='Deleting\u2026';
   try{
+    if(mySub){mySub();mySub=null;}if(dMineSub){dMineSub();dMineSub=null;}
     await db.doc('players/'+myId).delete();
     await db.doc('daily/'+dayKey()+'/scores/'+myId).delete();
   }catch(e){}
@@ -644,19 +656,24 @@ function fbInit(){
   try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}catch(e){fFail=true;db=null;renderFriends();return;}
   auth.getRedirectResult().catch(()=>{});
   auth.onAuthStateChanged(u=>{
-    authUser=u;myId=u?u.uid:null;fReady=false;players=[];remoteBest=null;
+    authUser=u;myId=u?u.uid:null;fReady=false;players=[];remoteBest=null;myDoc=null;myReady=false;
     if(unsub){unsub();unsub=null;}
+    if(mySub){mySub();mySub=null;}
     if(u){
       if(!myName){const n=(u.displayName||'').split(' ')[0];if(n)$('nameIn').value=n.slice(0,16);}
       const timer=setTimeout(()=>{if(!fReady){$('fStatus').textContent='Still loading\u2026 check your connection.';}},10000);
-      unsub=db.collection('players').orderBy('best','desc').limit(50).onSnapshot(snap=>{
+      mySub=db.doc('players/'+u.uid).onSnapshot(s=>{
+        if(s.metadata&&s.metadata.fromCache)return;
+        myDoc=s.exists?s.data():null;myReady=true;
+        if(myDoc){remoteBest=Math.floor(+myDoc.best||0);if(!editingName&&myDoc.name&&myDoc.name!==myName){myName=String(myDoc.name).slice(0,16);save('jdName',myName);}}
+        postBest(false);renderFriends();
+      },()=>{});
+      unsub=db.collection('players').orderBy('best','desc').limit(100).onSnapshot(snap=>{
         clearTimeout(timer);
-        players=snap.docs.map(d=>{const x=d.data()||{};return {id:d.id,name:String(x.name||'Player').slice(0,16),best:Math.max(0,Math.floor(+x.best||0)),creature:String(x.creature||'jelly')};}).filter(p=>p.best>0||p.id===myId).sort((a,b)=>b.best-a.best);
-        const mine=players.find(p=>p.id===myId);
-        if(mine){remoteBest=mine.best;if(!editingName&&mine.name!==myName){myName=mine.name;save('jdName',myName);}}
-        if(!snap.metadata.fromCache){fReady=true;postBest(false);}
+        players=snap.docs.map(toPlayer).filter(p=>p.best>0).sort((a,b)=>b.best-a.best);
+        if(!snap.metadata.fromCache){fReady=true;}
         renderFriends();
-      },err=>{clearTimeout(timer);$('fStatus').textContent='Couldn\u2019t load the friends board ('+(err&&err.code||'error')+').';});
+      },err=>{clearTimeout(timer);$('fStatus').textContent='Couldn\u2019t load the leaderboard ('+(err&&err.code||'error')+').';});
     }
     subDaily();renderDaily();
     renderFriends();
