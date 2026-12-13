@@ -333,8 +333,8 @@ function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function yesterKey(){const d=new Date();d.setDate(d.getDate()-1);return keyOf(d);}
 function curStreak(){return (streak.last===dayKey()||streak.last===yesterKey())?streak.count:0;}
 function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};const sk=curStreak();
-  const md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(dailyLocal.best,md);
-  $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+(tw?' ('+tw.name.toLowerCase()+')':'')+' \u00b7 \u{1F949}'+md.b+' \u{1F948}'+md.s+' \u{1F947}'+md.g+(dailyLocal.best?' \u00b7 your best '+dailyLocal.best+(mine?' '+MEDAL[mine]:''):'')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
+  const md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(+dailyLocal.plank||0,md);
+  $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+(tw?' ('+tw.name.toLowerCase()+')':'')+' \u00b7 medals: '+medalRow(md)+(mine?' \u00b7 you have '+MEDAL[mine]:'')+(dailyLocal.best?' \u00b7 your best '+dailyLocal.best:'')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
 function updWeekTip(){const k=weekKey();if(weekLocal.wk!==k)weekLocal={wk:k,best:0};const dl=weekDaysLeft();
   $('weekTip').textContent='Weekly cup: '+weekTheme(k).name+' \u00b7 '+(dl===1?'last day!':dl+' days left')+(weekLocal.best?' \u00b7 your best '+weekLocal.best:'');}
 function spawnReef(){
@@ -411,9 +411,10 @@ function die(){
   if(mode==='daily'){const k=curDay;if(streak.last!==k){streak.count=streak.last===yesterKey()?streak.count+1:1;streak.last=k;save('jdStreak',streak);streakUp=true;}}
   updDailyTip();
   const mis=misUpdate();let medalTxt='';
-  if(mode==='daily'){const md=medalsFor(curDay),got=medalOf(score,md);const nx=got==='gold'?0:got==='silver'?md.g:got==='bronze'?md.s:md.b,nn=got==='silver'?'gold':got==='bronze'?'silver':'bronze';
-    if(got==='gold'&&!dailyLocal.gold){dailyLocal.gold=1;life.golds=(+life.golds||0)+1;save('jdLife',life);}
-    medalTxt=(got?MEDAL[got]+' '+got[0].toUpperCase()+got.slice(1)+'!':'No medal yet.')+(nx?' '+(nx-score)+' more for '+nn+' '+MEDAL[nn]:' Top medal today!');}
+  if(mode==='daily'){if(dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};const prevPl=+dailyLocal.plank||0;if(runPlank>prevPl){dailyLocal.plank=runPlank;save('jdDaily',dailyLocal);}
+    const md=medalsFor(curDay),got=medalOf(runPlank,md),bestGot=medalOf(Math.max(prevPl,runPlank),md);const nx=got==='gold'?0:got==='silver'?md.g:got==='bronze'?md.s:md.b,nn=got==='silver'?'gold':got==='bronze'?'silver':'bronze';
+    if(bestGot==='gold'&&!dailyLocal.gold){dailyLocal.gold=1;life.golds=(+life.golds||0)+1;save('jdLife',life);}
+    medalTxt=(got?MEDAL[got]+' '+got[0].toUpperCase()+got.slice(1)+' with '+runPlank+' plankton!':'No medal this dive ('+runPlank+' plankton).')+(nx?' '+(nx-runPlank)+' more plankton for '+nn+' '+MEDAL[nn]:' Top medal today!');}
   const newAch=checkAch();
   statInc({runs:1,points:Math.min(score,1000),daily:mode==='daily'?1:0});
   lastRun=null;
@@ -474,7 +475,7 @@ const ACH=[
  {id:'w1',name:'Cup contender',desc:'Enter the weekly cup',prog:()=>[weekLocal.best>0?1:0,1]},
  {id:'m1',name:'On a mission',desc:'Complete a daily mission',prog:()=>[+life.mis||0,1]},
  {id:'m3',name:'Mission accomplished',desc:'Complete all 3 daily missions in one day',prog:()=>[+life.misAll||0,1]},
- {id:'gold',name:'Golden diver',desc:'Win a gold medal on the daily dive',prog:()=>[+life.golds||0,1]},
+ {id:'gold',name:'Golden diver',desc:'Catch enough plankton for gold on the daily dive',prog:()=>[+life.golds||0,1]},
  {id:'ch1',name:'Challenge accepted',desc:'Beat a friend\u2019s challenge link',once:()=>mode==='chal'&&!!chal&&state==='over'&&score>chal.s}
 ];
 function achDone(a){if(achieved[a.id])return true;if(a.once)return !!a.once();const [v,m]=a.prog();return (+v||0)>=m;}
@@ -482,8 +483,8 @@ function checkAch(){const fresh=[];for(const a of ACH){if(!achieved[a.id]&&achDo
 function renderAw(){
   const ms=misToday();$('misList').innerHTML='<h3 class="gh" style="margin-top:0">Today\u2019s missions</h3>'+ms.map(m=>{const v=Math.min(m.n,+misSt.v[m.k]||0),ok=!!misSt.done[m.k],pc=Math.round(v/m.n*100);
     return `<div class="aw"><i>${ok?'\u2705':'\u{1F3AF}'}</i><div><b>${m.text}</b>${ok?'<small>Done!</small>':`<div class="bar"><span style="width:${pc}%"></span></div><small>${v} / ${m.n}</small>`}</div></div>`;}).join('')+'<p class="tip">New missions every day at midnight. Everyone gets the same three.</p>';
-  const k=dayKey(),md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(dailyLocal.day===k?dailyLocal.best:0,md);
-  $('medalLine').textContent='Today\u2019s daily reef'+(tw?' ('+tw.name+')':'')+': \u{1F949} '+md.b+' \u00b7 \u{1F948} '+md.s+' \u00b7 \u{1F947} '+md.g+(mine?' \u00b7 you have '+MEDAL[mine]:'');
+  const k=dayKey(),md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(dailyLocal.day===k?+dailyLocal.plank||0:0,md);
+  $('medalLine').textContent='Daily dive medals: catch '+medalRow(md)+' in one dive on today\u2019s reef'+(tw?' ('+tw.name+')':'')+'.'+(mine?' You have '+MEDAL[mine]+'!':'');
   const done=ACH.filter(a=>achieved[a.id]).length;
   $('awCount').textContent=done+' of '+ACH.length+' unlocked';
   $('awList').innerHTML=ACH.map(a=>{const ok=!!achieved[a.id];let bar='';
@@ -503,7 +504,7 @@ function makeCard(){
   const d=new Date(),dl=d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'});
   shareUrl=chalUrl();
   shareText=mode==='chal'?(sc>chal.s?`I beat ${chal.n||'your'}${chal.n?'\u2019s':''} ${chal.s} with ${sc} in Jelly Drift \u{1FABC} Your move! Same reef:`:`I got ${sc} on this Jelly Drift reef \u{1FABC} Can you beat it? Same reef:`)
-    :daily?`I scored ${sc}${MEDAL[medalOf(sc,medalsFor(curDay))]?' '+MEDAL[medalOf(sc,medalsFor(curDay))]:''} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Beat me on the exact same reef:`
+    :daily?`I scored ${sc}${medalOf(runPlank,medalsFor(curDay))?' and won '+MEDAL[medalOf(runPlank,medalsFor(curDay))]+' '+medalOf(runPlank,medalsFor(curDay))+' with '+runPlank+' plankton':''} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Beat me on the exact same reef:`
     :mode==='week'?`I scored ${sc} in this week’s Jelly Drift cup \u{1FABC} Beat me on the exact same reef:`
     :`I dived ${sc} reef${sc===1?'':'s'} deep in Jelly Drift \u{1FABC} Bet you can’t beat me on the exact same reef:`;
   shareFile=null;
@@ -590,6 +591,7 @@ function update(dt){
     reefs=reefs.filter(r=>r.x>-100);
     for(const f of foods){f.x-=speed*dt;const fy=f.ref?f.y+(f.ref.top-f.ref.base):f.y;f.cy=fy+Math.sin(t*3+f.ph)*5;
       if(!f.got&&(f.x-P.x)**2+(f.cy-P.y)**2<(pk.r+10+pk.reach)**2){f.got=true;runPlank++;blip(880,.1,'sine');burst(f.x,f.cy,'#c6ff8a',8);
+        if(mode==='daily'){const md=medalsFor(curDay),hit=runPlank===md.g?'gold':runPlank===md.s?'silver':runPlank===md.b?'bronze':'';if(hit){toast=MEDAL[hit]+' '+hit[0].toUpperCase()+hit.slice(1)+'!';toastT=1.3;blip(1175,.3,'triangle');burst(P.x,P.y,hit==='gold'?'#ffe066':hit==='silver'?'#e8eef5':'#e0a070',16);}}
         updHud();}}
     foods=foods.filter(f=>f.x>-30&&!f.got);
   }
@@ -620,7 +622,9 @@ function dailyTheme(k){const r=seeded('theme-'+(k||dayKey()));r();return THEMES[
 // ---------- daily missions, medals and twists (same for everyone, from the day's seed) ----------
 const TWISTS={kelp:{name:'Currents',desc:'the water pushes you up and down'},arches:{name:'Tide surges',desc:'the tide speeds up and slows down'},glow:{name:'Darkness',desc:'only your glow lights the way'},ice:{name:'Icy water',desc:'floaty swimming, softer pulses'},vents:{name:'Bubble vents',desc:'rising bubbles lift you'},wreck:{name:'Shifting wrecks',desc:'reefs start moving early'},ruins:{name:'Narrow ruins',desc:'tighter gaps, more plankton'}};
 function dailyTwist(k){return TWISTS[dailyTheme(k).scene]||null;}
-function medalsFor(k){const r=seeded('medals-'+k);r();const b=4+Math.floor(r()*3),sv=b+5+Math.floor(r()*3),g=sv+8+Math.floor(r()*5);return {b,s:sv,g};}
+// Daily medals are for plankton caught in one daily dive (bronze 2-3, silver 5-8, gold 10-16).
+function medalsFor(k){const r=seeded('medals-'+k);r();const b=2+Math.floor(r()*2),sv=b+3+Math.floor(r()*3),g=sv+5+Math.floor(r()*4);return {b,s:sv,g};}
+const medalRow=md=>'\u{1F949}'+md.b+' \u{1F948}'+md.s+' \u{1F947}'+md.g+' plankton';
 function medalOf(v,m){return v>=m.g?'gold':v>=m.s?'silver':v>=m.b?'bronze':'';}
 const MEDAL={gold:'\u{1F947}',silver:'\u{1F948}',bronze:'\u{1F949}'};
 const MTYPES=[
@@ -941,9 +945,9 @@ function renderDaily(){
   if(!dReady){st.textContent='Loading today\u2019s scores\u2026';return;}
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   const md=medalsFor(dDay||dayKey()),tw=dailyTwist(dDay||dayKey());
-  st.textContent=(dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!')+' \u00b7 \u{1F949} '+md.b+' \u{1F948} '+md.s+' \u{1F947} '+md.g+(tw?' \u00b7 '+tw.name+': '+tw.desc:'');
+  st.textContent=(dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!')+' \u00b7 plankton medals: '+medalRow(md)+(tw?' \u00b7 '+tw.name+': '+tw.desc:'');
   bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
-    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}${MEDAL[medalOf(p.best,md)]?' '+MEDAL[medalOf(p.best,md)]:''}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
 let wPlayers=[],wReady=false,wUnsub=null,wWeek='',wPosting=false,wMine=null,wMineReady=false,wMineSub=null;
 function postWeek(){
@@ -1086,10 +1090,10 @@ async function renderFrBoard(){
   if(seq!==frSeq)return;
   const seen=new Set(),rows=[];for(const d of res){if(!d||seen.has(d.id))continue;seen.add(d.id);const pl=toPlayer(d);if(pl.best>0)rows.push(pl);}
   rows.sort((a,b)=>b.best-a.best);
-  const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name,md=curTab==='D'?medalsFor(dayKey()):null;
+  const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   st.textContent=friends.length?(rows.length?'You and your friends: '+label:'None of your friends have a score on '+label+' yet.'):'Add friends below to see how you compare.';
   bd.innerHTML=rows.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
-    rows.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}${md&&MEDAL[medalOf(p.best,md)]?' '+MEDAL[medalOf(p.best,md)]:''}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+    rows.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
 function applyScope(){const fr=scope==='fr'&&curTab!=='M';$('scope').classList.toggle('hide',curTab==='M');
   $('scAll').classList.toggle('on',scope==='all');$('scFr').classList.toggle('on',scope==='fr');
