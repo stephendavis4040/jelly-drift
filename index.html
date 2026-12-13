@@ -142,7 +142,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <p class="tip" id="tipLine" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Challenge a friend</button></div>
       
-      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Goals</button><button class="alt" id="openSc2">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Goals</button><button class="alt" id="openSc2">Scores</button><button class="alt" id="menuBtn">Main menu</button></div>
       <button type="button" class="linkish hide" id="ownGame">Back to my own game</button>
     </div>
   </div>
@@ -1164,6 +1164,7 @@ if(chal||frParam){try{history.replaceState(null,'',location.pathname);}catch(e){
 if(frParam){const err=addFriend(frParam.c,frParam.n);if(!err){$('friendTip').textContent='\u{1F44B} '+(frParam.n||'Your friend')+' is now on your friends list. See them in Scores \u2192 Friends.';$('friendTip').classList.remove('hide');}}
 showChal();
 $('ownGame').addEventListener('click',()=>goHome());
+$('menuBtn').addEventListener('click',()=>goHome());
 updWho();updDailyTip();updWeekTip();updSeasonTip();updGoals();
 fbInit();
 // Android back: close a pop-up first, then go to the start screen, and only then leave the app.
