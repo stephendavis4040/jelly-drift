@@ -84,6 +84,7 @@ tr.me td{background:rgba(255,122,198,.15)}
 .nrow input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .nrow button{padding:8px 18px}
 #achMsg{color:#ffe066;font-weight:700;min-height:0}
+#tipLine.hint{color:#bfefff;opacity:1;font-size:14px;line-height:1.35}
 #misMsg{color:var(--lime);font-weight:700;white-space:pre-line}
 .gh{margin:14px 0 4px;font-size:18px;color:var(--glow)}
 #rankMsg{color:var(--glow);font-weight:700;min-height:1.2em}
@@ -138,7 +139,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="rankMsg"></div>
       <div id="achMsg"></div>
       <div id="misMsg"></div>
-      <p class="tip" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
+      <p class="tip" id="tipLine" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Challenge a friend</button></div>
       
       <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Goals</button><button class="alt" id="openSc2">Scores</button></div>
@@ -401,7 +402,39 @@ $('chGo').addEventListener('click',()=>begin('chal'));
 $('again').addEventListener('click',()=>begin());
 
 function hitRect(cx,cy,r,x,y,w,h){const nx=Math.max(x,Math.min(cx,x+w)),ny=Math.max(y,Math.min(cy,y+h));return (cx-nx)**2+(cy-ny)**2<r*r;}
-function die(){
+// ---------- tips on the game-over panel ----------
+const TIPS=[
+ 'Watch the next gap, not your jellyfish. Your thumb follows your eyes.',
+ 'Short, steady taps beat big panicky ones. Find a rhythm and stick to it.',
+ 'Plankton near the reef edge is risky. Skip it when your score matters more.',
+ 'A close call (white sparkle) counts towards some daily missions.',
+ 'Daily Dive medals are for plankton, not points. Swerve for the glowing dots!',
+ 'Tap \u201cChallenge a friend\u201d after a run: they get your exact reef.',
+ 'The weekly cup uses one reef all week. Every attempt teaches you the layout.',
+ 'Moving reefs start after a while. Aim for where the gap is going, not where it is.',
+ 'Check Goals for today\u2019s 3 missions. They\u2019re the same for everyone.',
+ 'Unlock Puff at 10: it sinks a little slower, which makes timing easier.',
+ 'Sprig (unlocked at 20) is slim, so it slips through tight gaps.',
+ 'Inky (unlocked at 35) grabs plankton from further away.',
+ 'Lumo (unlocked at 50) lights up wider gaps. Worth the grind!',
+ 'Play the Daily Dive every day to keep your \u{1F525} streak alive.',
+ 'Add friends in Scores \u2192 Friends to see who\u2019s really the best.'];
+const CAUSE_TIPS={top:'You hit the reef above. Tap a little less often and let yourself sink into the gap.',
+ bottom:'You clipped the coral below. Tap a fraction earlier as each gap arrives.',
+ floor:'You sank to the sea floor. Keep a steady rhythm of taps going.'};
+const TWIST_TIPS={kelp:'Currents: the water lifts and drops you slowly. Tap less when it\u2019s carrying you up.',
+ glow:'Darkness: the reef tops appear just inside your glow. React to the edge of the light.',
+ vents:'Bubble vents push you up hard. Stop tapping as you drift into a column.',
+ ice:'Icy water: your pulses are softer and you sink slower. Tap a little more often.',
+ arches:'Tide surges: when the reef speeds up, start each tap a little earlier.',
+ wreck:'Shifting wrecks: reefs move from early on. Watch which way each gap is heading.',
+ ruins:'Narrow ruins: tighter gaps today, but loads of plankton. Great for medals!'};
+let tipIdx=+load('jdTip',0)||0;
+function pickTip(cause){
+  if(score<=2&&CAUSE_TIPS[cause]&&Math.random()<.6)return CAUSE_TIPS[cause];
+  if(twistK&&TWIST_TIPS[twistK]&&Math.random()<.5)return TWIST_TIPS[twistK];
+  const t=TIPS[tipIdx%TIPS.length];tipIdx=(tipIdx+1)%TIPS.length;save('jdTip',tipIdx);return t;}
+function die(cause){
   state='over';shake=12;freeze=.12;flash=1;blip(120,.4,'sawtooth');try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}burst(P.x,P.y,'#ff7ac6',26);
   const before=best;const nb=mode!=='chal'&&score>best;
   if(nb){best=score;save('jellyBest',best);}
@@ -448,6 +481,7 @@ function die(){
     $('share').textContent=mode==='chal'?'Send it back':'Challenge a friend';
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
+    {const tl=$('tipLine');if((+life.games||0)>5){tl.textContent='\u{1F4A1} Tip: '+pickTip(cause);tl.classList.add('hint');}else{tl.textContent='Tap anywhere outside this box to dive again';tl.classList.remove('hint');}}
     $('misMsg').textContent=[medalTxt,mis.all&&mis.fresh.length?'\u{1F3AF} All 3 missions done today!':mis.fresh.length?'\u{1F3AF} Mission done: '+mis.fresh.map(m=>m.text).join(', '):''].filter(Boolean).join('\n');updGoals();
     makeCard();
     $('over').classList.remove('hide');overAt=performance.now();
@@ -577,7 +611,7 @@ function update(dt){
     if(twistK==='kelp')P.vy+=Math.sin(t*1.25)*230*dt;
     if(twistK==='vents')for(const r of reefs)if(r.vent&&Math.abs(P.x-(r.x+r.w+73))<24)P.vy-=1750*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
     if(P.y<pk.r){P.y=pk.r;P.vy=0;}
-    if(P.y>LH-40-pk.r){P.y=LH-40-pk.r;die();}
+    if(P.y>LH-40-pk.r){P.y=LH-40-pk.r;die('floor');}
     while(nextX<LW+120)spawnReef();
     nextX-=speed*dt;
     for(const r of reefs){r.x-=speed*dt;if(r.amp)r.top=r.base+Math.sin(t*1.6+r.ph)*r.amp;
@@ -586,7 +620,7 @@ function update(dt){
         if(r.minClear<6){runClose++;blip(1320,.18,'triangle');burst(P.x,P.y,'#ffffff',10);toast='Close!';toastT=.8;try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}}
         if(bestMark>0&&score===bestMark+1){toast=mode==='chal'?'You beat '+markLabel+'!':'New best!';toastT=1.2;blip(990,.25,'triangle');}
         updHud();}
-      if(state==='play'&&(hitRect(P.x,P.y,pk.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,pk.r-2,r.x,r.top+r.gap,r.w,LH)))die();
+      if(state==='play'){if(hitRect(P.x,P.y,pk.r-2,r.x,0,r.w,r.top))die('top');else if(hitRect(P.x,P.y,pk.r-2,r.x,r.top+r.gap,r.w,LH))die('bottom');}
     }
     reefs=reefs.filter(r=>r.x>-100);
     for(const f of foods){f.x-=speed*dt;const fy=f.ref?f.y+(f.ref.top-f.ref.base):f.y;f.cy=fy+Math.sin(t*3+f.ph)*5;

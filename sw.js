@@ -1,5 +1,5 @@
 // Jelly Drift service worker: loads fresh when online, still opens offline.
-const CACHE = 'jelly-drift-v7';
+const CACHE = 'jelly-drift-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
