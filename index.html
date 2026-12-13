@@ -84,6 +84,8 @@ tr.me td{background:rgba(255,122,198,.15)}
 .nrow input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .nrow button{padding:8px 18px}
 #achMsg{color:#ffe066;font-weight:700;min-height:0}
+#misMsg{color:var(--lime);font-weight:700;white-space:pre-line}
+.gh{margin:14px 0 4px;font-size:18px;color:var(--glow)}
 #rankMsg{color:var(--glow);font-weight:700;min-height:1.2em}
 #authRow{margin-bottom:10px}#authRow:empty{display:none}
 #shImg{width:min(220px,60%);height:auto;border-radius:16px;display:block;margin:0 auto 12px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
@@ -116,12 +118,13 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="chBox" class="box hide"><p id="chTitle"></p><p class="tip" id="chSub"></p><div class="row" style="margin-top:8px"><button id="chGo">Accept challenge</button></div></div>
       <p id="intro">Pulse through the reef. How deep can you go?</p>
       <p id="seasonTip" class="hide"></p>
+      <p id="friendTip" class="tip hide" style="color:var(--lime);opacity:1;font-weight:700"></p>
       <p id="who"></p>
       <p class="tip" id="tapTip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
       <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button><button id="weekly">Weekly cup</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
       <p class="tip" id="weekTip"></p>
-      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Awards</button><button class="alt" id="openSc1">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Goals</button><button class="alt" id="openSc1">Scores</button></div>
     </div>
   </div>
 
@@ -134,10 +137,11 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="unlockMsg"></div>
       <div id="rankMsg"></div>
       <div id="achMsg"></div>
+      <div id="misMsg"></div>
       <p class="tip" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Challenge a friend</button></div>
       
-      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Awards</button><button class="alt" id="openSc2">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Goals</button><button class="alt" id="openSc2">Scores</button></div>
       <button type="button" class="linkish hide" id="ownGame">Back to my own game</button>
     </div>
   </div>
@@ -153,8 +157,11 @@ tr.me td{background:rgba(255,122,198,.15)}
 
   <div class="modal hide" id="awModal">
     <div class="box">
-      <h2>Awards</h2>
-      <p class="tip" id="awCount" style="margin-top:-6px"></p>
+      <h2>Goals</h2>
+      <div id="misList"></div>
+      <p class="tip" id="medalLine"></p>
+      <h3 class="gh">Awards</h3>
+      <p class="tip" id="awCount" style="margin-top:-2px"></p>
       <div id="awList"></div>
       <div class="row"><button id="closeAw">Done</button></div>
     </div>
@@ -172,6 +179,7 @@ tr.me td{background:rgba(255,122,198,.15)}
     <div class="box">
       <h2>Scoreboard</h2>
       <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">World</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabW" aria-selected="false">Week</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
+      <div class="tabs" id="scope" style="width:max-content;margin:-4px auto 10px"><button id="scAll" class="on" type="button">Everyone</button><button id="scFr" type="button">Friends</button></div>
       <div id="paneF">
         <div id="authRow"></div>
         <form id="nameForm" class="hide"><label for="nameIn">Your name on the leaderboard</label><div class="nrow"><input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="e.g. Stephen"><button type="submit">Save</button></div></form>
@@ -190,6 +198,18 @@ tr.me td{background:rgba(255,122,198,.15)}
         <p class="tip" id="wStatus"></p>
         <div id="wBoard"></div>
         <p class="tip" id="wInfo">The weekly cup. One reef all week, Monday to Sunday. Your best run counts.</p>
+      </div>
+      <div id="paneFr" class="hide">
+        <p class="tip" id="frStatus"></p>
+        <div id="frBoard"></div>
+        <div id="frTools">
+          <h3 class="gh">Add friends</h3>
+          <p class="tip">Your friend code: <b id="myCode" style="font-size:18px;color:var(--glow);user-select:all"></b></p>
+          <div class="row" style="margin-top:6px"><button class="alt" id="frCopy" type="button">Copy friend link</button><button class="alt" id="frShare" type="button">Share link</button></div>
+          <form id="frForm"><div class="nrow"><input id="frIn" maxlength="8" placeholder="Friend's code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend's code"><button type="submit">Add</button></div></form>
+          <p class="tip" id="frMsg" role="status"></p>
+          <div id="frList"></div>
+        </div>
       </div>
       <div id="paneM" class="hide">
         <div id="board"></div>
@@ -281,7 +301,7 @@ setTimeout(()=>{
 },300);
 function blip(f,d,type){if(!soundOn)return;try{ensureAC();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.6,ac.currentTime+d);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
-function reset(){reefN=0;freeze=0;flash=0;t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
+function reset(){reefN=0;runClose=0;freeze=0;flash=0;t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
 function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' plankton';}
 function updWho(){$('who').textContent='Swimming as '+cre.name+' · '+cre.perk;}
 
@@ -296,6 +316,15 @@ const rnd=()=>drng();
 function weekKey(d){d=d||new Date();const u=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const dn=u.getUTCDay()||7;u.setUTCDate(u.getUTCDate()+4-dn);const y=u.getUTCFullYear();const w=Math.ceil(((u-Date.UTC(y,0,1))/864e5+1)/7);return y+'-W'+String(w).padStart(2,'0');}
 function prevWeekKey(){const d=new Date();d.setDate(d.getDate()-7);return weekKey(d);}
 function weekDaysLeft(){const d=new Date().getDay();return d===0?1:8-d;}
+let misSt=load('jdMis',{day:'',v:{},done:{}});if(!misSt||typeof misSt.v!=='object')misSt={day:'',v:{},done:{}};
+function misToday(){const k=dayKey();if(misSt.day!==k)misSt={day:k,v:{},done:{}};return missionsFor(k);}
+function misUpdate(){const ms=misToday(),vals={score,plank1:runPlank,close:runClose,daily:mode==='daily'?score:0},fresh=[];
+  for(const m of ms){if(m.run)misSt.v[m.k]=Math.max(+misSt.v[m.k]||0,vals[m.k]||0);else misSt.v[m.k]=(+misSt.v[m.k]||0)+(m.k==='dives'?1:runPlank);
+    if(!misSt.done[m.k]&&misSt.v[m.k]>=m.n){misSt.done[m.k]=1;fresh.push(m);life.mis=(+life.mis||0)+1;}}
+  const all=ms.every(m=>misSt.done[m.k]);if(fresh.length&&all)life.misAll=(+life.misAll||0)+1;
+  save('jdMis',misSt);save('jdLife',life);return {fresh,all};}
+function updGoals(){const ms=misToday(),d=ms.filter(m=>misSt.done[m.k]).length;$('openAw1').textContent='Goals '+d+'/3';$('openAw2').textContent='Goals '+d+'/3';}
+let twistK='',runClose=0;
 let weekLocal=load('jdWeek',{wk:'',best:0});if(!weekLocal||weekLocal.wk!==weekKey())weekLocal={wk:weekKey(),best:0};
 curWeek=weekKey();
 let dailyLocal=load('jdDaily',{day:'',best:0});if(!dailyLocal||dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};
@@ -304,7 +333,8 @@ function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'
 function yesterKey(){const d=new Date();d.setDate(d.getDate()-1);return keyOf(d);}
 function curStreak(){return (streak.last===dayKey()||streak.last===yesterKey())?streak.count:0;}
 function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};const sk=curStreak();
-  $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+' \u00b7 '+(dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
+  const md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(dailyLocal.best,md);
+  $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+(tw?' ('+tw.name.toLowerCase()+')':'')+' \u00b7 \u{1F949}'+md.b+' \u{1F948}'+md.s+' \u{1F947}'+md.g+(dailyLocal.best?' \u00b7 your best '+dailyLocal.best+(mine?' '+MEDAL[mine]:''):'')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
 function updWeekTip(){const k=weekKey();if(weekLocal.wk!==k)weekLocal={wk:k,best:0};const dl=weekDaysLeft();
   $('weekTip').textContent='Weekly cup: '+weekTheme(k).name+' \u00b7 '+(dl===1?'last day!':dl+' days left')+(weekLocal.best?' \u00b7 your best '+weekLocal.best:'');}
 function spawnReef(){
@@ -313,12 +343,14 @@ function spawnReef(){
   const n=reefN++,R=[rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd()];
   let gap=Math.max(126,156-n*1.0);
   if(gentle&&n<5)gap=170;
+  if(twistK==='ruins')gap-=8;
   gap+=pk.gap;
   const top=90+R[0]*(LH-260-gap);
-  const moving=n>=12&&R[1]<.5;
+  const moving=n>=(twistK==='wreck'?4:12)&&R[1]<.5;
   const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+R[2]*25:0,ph:R[3]*6,scored:false,seed:R[4],n,minClear:99};
   reefs.push(r);
-  if(R[5]<.55)foods.push({x:nextX+r.w/2+(R[6]<.5?0:110),y:top+gap/2+(R[7]-.5)*gap*.4,ref:R[8]<.5?r:null,got:false,ph:R[9]*6});
+  r.vent=twistK==='vents'&&n%3===1;
+  if(R[5]<(twistK==='ruins'?.8:.55))foods.push({x:nextX+r.w/2+(R[6]<.5?0:110),y:top+gap/2+(R[7]-.5)*gap*.4,ref:R[8]<.5?r:null,got:false,ph:R[9]*6});
   nextX+=210;
 }
 
@@ -332,6 +364,7 @@ function begin(m){
   else if(mode==='week'){curWeek=weekKey();runSeed='week-'+curWeek;TH=weekTheme(curWeek);}
   else if(mode==='chal'){runSeed=chal.r;TH=seedTheme(chal.r);runPerks=chal.p;runGentle=chal.g;if(chal.p)pcre=CREATURES.find(c=>c.id===chal.k)||CREATURES[0];markLabel=chal.n||'Friend';}
   else{runSeed='e-'+Math.floor(Math.random()*2**40).toString(36).padStart(8,'0');TH=endlessTheme();runPerks=1;runGentle=(+life.games||0)<3?1:0;}
+  twistK=(mode==='daily'||(mode==='chal'&&/^\d{4}-/.test(chal.r)))&&TWISTS[TH.scene]?TH.scene:'';
   drng=seeded('jelly-drift-'+runSeed);
   pk=runPerks?pcre:BASE_PERKS;
   gentle=!!runGentle;
@@ -342,7 +375,7 @@ function begin(m){
 }
 function pulse(){
   if(state!=='play')return;
-  P.vy=PULSE;P.squish=1;blip(320,.12,'sine');
+  P.vy=PULSE*(twistK==='ice'?.9:1);P.squish=1;blip(320,.12,'sine');
   for(let i=0;i<5;i++)bubbles.push({x:P.x+(Math.random()-.5)*14,y:P.y+18,vy:-30-Math.random()*40,r:2+Math.random()*3,life:1});
 }
 function input(e){
@@ -377,12 +410,16 @@ function die(){
   let streakUp=false;
   if(mode==='daily'){const k=curDay;if(streak.last!==k){streak.count=streak.last===yesterKey()?streak.count+1:1;streak.last=k;save('jdStreak',streak);streakUp=true;}}
   updDailyTip();
+  const mis=misUpdate();let medalTxt='';
+  if(mode==='daily'){const md=medalsFor(curDay),got=medalOf(score,md);const nx=got==='gold'?0:got==='silver'?md.g:got==='bronze'?md.s:md.b,nn=got==='silver'?'gold':got==='bronze'?'silver':'bronze';
+    if(got==='gold'&&!dailyLocal.gold){dailyLocal.gold=1;life.golds=(+life.golds||0)+1;save('jdLife',life);}
+    medalTxt=(got?MEDAL[got]+' '+got[0].toUpperCase()+got.slice(1)+'!':'No medal yet.')+(nx?' '+(nx-score)+' more for '+nn+' '+MEDAL[nn]:' Top medal today!');}
   const newAch=checkAch();
   statInc({runs:1,points:Math.min(score,1000),daily:mode==='daily'?1:0});
   lastRun=null;
   if(score>0){const d=new Date(),rec={s:score,c:pcre.id,m:{daily:'d',week:'w',chal:'c'}[mode]||'e',d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
   let dnb=false;
-  if(mode==='daily'){if(dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};if(score>dailyLocal.best){dailyLocal.best=score;dnb=true;save('jdDaily',dailyLocal);postDaily();}}
+  if(mode==='daily'){if(dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};if(score>dailyLocal.best){dailyLocal.best=score;dnb=true;postDaily();}save('jdDaily',dailyLocal);}
   if(mode==='week'){if(weekLocal.wk!==curWeek)weekLocal={wk:curWeek,best:0};if(score>weekLocal.best){weekLocal.best=score;dnb=true;save('jdWeek',weekLocal);postWeek();}updWeekTip();}
   const fresh=CREATURES.filter(c=>c.need>before&&c.need<=best);
   if(nb)postBest(false);
@@ -410,6 +447,7 @@ function die(){
     $('share').textContent=mode==='chal'?'Send it back':'Challenge a friend';
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
+    $('misMsg').textContent=[medalTxt,mis.all&&mis.fresh.length?'\u{1F3AF} All 3 missions done today!':mis.fresh.length?'\u{1F3AF} Mission done: '+mis.fresh.map(m=>m.text).join(', '):''].filter(Boolean).join('\n');updGoals();
     makeCard();
     $('over').classList.remove('hide');overAt=performance.now();
   },450);
@@ -434,11 +472,18 @@ const ACH=[
  {id:'st7',name:'Week of waves',desc:'Daily dive 7 days in a row',prog:()=>[curStreak(),7]},
  {id:'all',name:'Full aquarium',desc:'Dive with all 5 creatures',prog:()=>[used.length,5]},
  {id:'w1',name:'Cup contender',desc:'Enter the weekly cup',prog:()=>[weekLocal.best>0?1:0,1]},
+ {id:'m1',name:'On a mission',desc:'Complete a daily mission',prog:()=>[+life.mis||0,1]},
+ {id:'m3',name:'Mission accomplished',desc:'Complete all 3 daily missions in one day',prog:()=>[+life.misAll||0,1]},
+ {id:'gold',name:'Golden diver',desc:'Win a gold medal on the daily dive',prog:()=>[+life.golds||0,1]},
  {id:'ch1',name:'Challenge accepted',desc:'Beat a friend\u2019s challenge link',once:()=>mode==='chal'&&!!chal&&state==='over'&&score>chal.s}
 ];
 function achDone(a){if(achieved[a.id])return true;if(a.once)return !!a.once();const [v,m]=a.prog();return (+v||0)>=m;}
 function checkAch(){const fresh=[];for(const a of ACH){if(!achieved[a.id]&&achDone(a)){achieved[a.id]=Date.now();fresh.push(a);}}if(fresh.length)save('jdAch',achieved);return fresh;}
 function renderAw(){
+  const ms=misToday();$('misList').innerHTML='<h3 class="gh" style="margin-top:0">Today\u2019s missions</h3>'+ms.map(m=>{const v=Math.min(m.n,+misSt.v[m.k]||0),ok=!!misSt.done[m.k],pc=Math.round(v/m.n*100);
+    return `<div class="aw"><i>${ok?'\u2705':'\u{1F3AF}'}</i><div><b>${m.text}</b>${ok?'<small>Done!</small>':`<div class="bar"><span style="width:${pc}%"></span></div><small>${v} / ${m.n}</small>`}</div></div>`;}).join('')+'<p class="tip">New missions every day at midnight. Everyone gets the same three.</p>';
+  const k=dayKey(),md=medalsFor(k),tw=dailyTwist(k),mine=medalOf(dailyLocal.day===k?dailyLocal.best:0,md);
+  $('medalLine').textContent='Today\u2019s daily reef'+(tw?' ('+tw.name+')':'')+': \u{1F949} '+md.b+' \u00b7 \u{1F948} '+md.s+' \u00b7 \u{1F947} '+md.g+(mine?' \u00b7 you have '+MEDAL[mine]:'');
   const done=ACH.filter(a=>achieved[a.id]).length;
   $('awCount').textContent=done+' of '+ACH.length+' unlocked';
   $('awList').innerHTML=ACH.map(a=>{const ok=!!achieved[a.id];let bar='';
@@ -458,7 +503,7 @@ function makeCard(){
   const d=new Date(),dl=d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'});
   shareUrl=chalUrl();
   shareText=mode==='chal'?(sc>chal.s?`I beat ${chal.n||'your'}${chal.n?'\u2019s':''} ${chal.s} with ${sc} in Jelly Drift \u{1FABC} Your move! Same reef:`:`I got ${sc} on this Jelly Drift reef \u{1FABC} Can you beat it? Same reef:`)
-    :daily?`I scored ${sc} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Beat me on the exact same reef:`
+    :daily?`I scored ${sc}${MEDAL[medalOf(sc,medalsFor(curDay))]?' '+MEDAL[medalOf(sc,medalsFor(curDay))]:''} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Beat me on the exact same reef:`
     :mode==='week'?`I scored ${sc} in this week’s Jelly Drift cup \u{1FABC} Beat me on the exact same reef:`
     :`I dived ${sc} reef${sc===1?'':'s'} deep in Jelly Drift \u{1FABC} Bet you can’t beat me on the exact same reef:`;
   shareFile=null;
@@ -526,8 +571,10 @@ function update(dt){
   t+=dt;
   if(state==='ready'){P.x=LW*0.5;P.y=idleY()+Math.sin(t*2.4)*8;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
   if(state==='play'){
-    speed=Math.min(215,150+score*2.5);
-    P.vy+=G*pk.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
+    speed=Math.min(215,150+score*2.5)*(twistK==='arches'?1+0.2*Math.sin(t*0.9):1);
+    P.vy+=G*pk.grav*(twistK==='ice'?.82:1)*dt;
+    if(twistK==='kelp')P.vy+=Math.sin(t*1.25)*230*dt;
+    if(twistK==='vents')for(const r of reefs)if(r.vent&&Math.abs(P.x-(r.x+r.w+73))<24)P.vy-=1750*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
     if(P.y<pk.r){P.y=pk.r;P.vy=0;}
     if(P.y>LH-40-pk.r){P.y=LH-40-pk.r;die();}
     while(nextX<LW+120)spawnReef();
@@ -535,7 +582,7 @@ function update(dt){
     for(const r of reefs){r.x-=speed*dt;if(r.amp)r.top=r.base+Math.sin(t*1.6+r.ph)*r.amp;
       if(P.x+pk.r>r.x&&P.x-pk.r<r.x+r.w)r.minClear=Math.min(r.minClear,P.y-r.top-(pk.r-2),r.top+r.gap-P.y-(pk.r-2));
       if(!r.scored&&r.x+r.w<P.x){r.scored=true;score++;blip(660*Math.pow(2,Math.min(score,24)/12),.08,'square');
-        if(r.minClear<6){blip(1320,.18,'triangle');burst(P.x,P.y,'#ffffff',10);toast='Close!';toastT=.8;try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}}
+        if(r.minClear<6){runClose++;blip(1320,.18,'triangle');burst(P.x,P.y,'#ffffff',10);toast='Close!';toastT=.8;try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}}
         if(bestMark>0&&score===bestMark+1){toast=mode==='chal'?'You beat '+markLabel+'!':'New best!';toastT=1.2;blip(990,.25,'triangle');}
         updHud();}
       if(state==='play'&&(hitRect(P.x,P.y,pk.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,pk.r-2,r.x,r.top+r.gap,r.w,LH)))die();
@@ -570,6 +617,24 @@ const THEMES=[
  {name:'Sunken Ruins',top:[45,35,40],bot:[200,40,14],ray:'#fff3c8',rayA:.1,mote:'rgba(255,245,210,.5)',weed:'rgba(80,110,70,.55)',wh:1,rock:['#6b6252','#9a8f78','#5a5244','#b8ad94'],coral:['#3d8f6a','#5fc495','#2f7355','#a2efc8'],floor:['#4d4a3f','#66614f'],plank:'200,255,255',scene:'ruins'}
 ];
 function dailyTheme(k){const r=seeded('theme-'+(k||dayKey()));r();return THEMES[1+Math.floor(r()*(THEMES.length-1))%(THEMES.length-1)];}
+// ---------- daily missions, medals and twists (same for everyone, from the day's seed) ----------
+const TWISTS={kelp:{name:'Currents',desc:'the water pushes you up and down'},arches:{name:'Tide surges',desc:'the tide speeds up and slows down'},glow:{name:'Darkness',desc:'only your glow lights the way'},ice:{name:'Icy water',desc:'floaty swimming, softer pulses'},vents:{name:'Bubble vents',desc:'rising bubbles lift you'},wreck:{name:'Shifting wrecks',desc:'reefs start moving early'},ruins:{name:'Narrow ruins',desc:'tighter gaps, more plankton'}};
+function dailyTwist(k){return TWISTS[dailyTheme(k).scene]||null;}
+function medalsFor(k){const r=seeded('medals-'+k);r();const b=4+Math.floor(r()*3),sv=b+5+Math.floor(r()*3),g=sv+8+Math.floor(r()*5);return {b,s:sv,g};}
+function medalOf(v,m){return v>=m.g?'gold':v>=m.s?'silver':v>=m.b?'bronze':'';}
+const MEDAL={gold:'\u{1F947}',silver:'\u{1F948}',bronze:'\u{1F949}'};
+const MTYPES=[
+ {k:'score',run:true,ns:[5,8,10,12],txt:n=>`Score ${n} in one dive`},
+ {k:'plank1',run:true,ns:[3,4,6],txt:n=>`Catch ${n} plankton in one dive`},
+ {k:'plankT',run:false,ns:[10,15,20],txt:n=>`Catch ${n} plankton today`},
+ {k:'dives',run:false,ns:[5,8,12],txt:n=>`Play ${n} dives today`},
+ {k:'close',run:true,ns:[2,3,4],txt:n=>`Get ${n} close calls in one dive`},
+ {k:'daily',run:true,ns:[4,6,8],txt:n=>`Score ${n} on today\u2019s daily reef`}];
+function missionsFor(k){const r=seeded('missions-'+k);r();const pool=MTYPES.slice(),out=[];
+  while(out.length<3&&pool.length){const m=pool.splice(Math.floor(r()*pool.length),1)[0];
+    if((m.k==='plankT'&&out.some(o=>o.k==='plank1'))||(m.k==='plank1'&&out.some(o=>o.k==='plankT')))continue;
+    const n=m.ns[Math.floor(r()*m.ns.length)];out.push({k:m.k,run:m.run,n,text:m.txt(n)});}
+  return out;}
 function weekTheme(wk){const r=seeded('wtheme-'+wk);r();r();return THEMES[1+Math.floor(r()*(THEMES.length-1))%(THEMES.length-1)];}
 // ---------- seasonal reefs (the normal game changes with the calendar) ----------
 const SEASONS={
@@ -751,6 +816,9 @@ function draw(){
   for(const b of bubbles){ctx.globalAlpha=Math.min(1,b.life);ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.stroke();}
   ctx.globalAlpha=1;
   for(const r of reefs)drawReef(r);
+  if(twistK==='vents')for(const r of reefs)if(r.vent){const vx=r.x+r.w+73;ctx.save();const g=ctx.createLinearGradient(vx-24,0,vx+24,0);g.addColorStop(0,'rgba(255,150,90,0)');g.addColorStop(.5,'rgba(255,170,110,.16)');g.addColorStop(1,'rgba(255,150,90,0)');ctx.fillStyle=g;ctx.fillRect(vx-24,0,48,LH);
+    for(let k=0;k<12;k++){const p=((t*.55+k/12+r.seed)%1),y=LH-40-p*(LH-40);ctx.fillStyle=`rgba(255,${190+k*4},150,${.55*(1-p)})`;ctx.beginPath();ctx.arc(vx+Math.sin(t*3+k)*7,y,3+(k%3)*1.5,0,7);ctx.fill();}ctx.restore();}
+  if(twistK==='kelp'&&state==='play'){ctx.save();ctx.strokeStyle='rgba(200,255,210,.18)';ctx.lineWidth=2;const dy=Math.sin(t*1.25)*18;for(let i=0;i<7;i++){const x=((i*83-t*40)%(LW+60)+LW+60)%(LW+60)-30,y=80+i*75;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+20,y+dy,x+40,y);ctx.stroke();}ctx.restore();}
   for(const f of foods){const y=f.cy??f.y;const g=ctx.createRadialGradient(f.x,y,0,f.x,y,14);g.addColorStop(0,`rgba(${TH.plank},1)`);g.addColorStop(.35,`rgba(${TH.plank},.6)`);g.addColorStop(1,`rgba(${TH.plank},0)`);
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(f.x,y,14,0,7);ctx.fill();ctx.fillStyle='#f4ffe0';ctx.beginPath();ctx.arc(f.x,y,3.5,0,7);ctx.fill();}
   ctx.fillStyle=TH.floor[0];ctx.beginPath();ctx.moveTo(-50,LH);
@@ -758,10 +826,12 @@ function draw(){
   ctx.lineTo(LW+50,LH);ctx.fill();
   ctx.fillStyle=TH.floor[1];ctx.fillRect(-50,LH-24,LW+100,30);
   drawPlayer();
+  if(twistK==='glow'&&state!=='ready'){const g=ctx.createRadialGradient(P.x,P.y,45,P.x,P.y,190);g.addColorStop(0,'rgba(2,4,16,0)');g.addColorStop(1,'rgba(2,4,16,.9)');ctx.fillStyle=g;ctx.fillRect(-60,-60,LW+120,LH+120);
+    for(const f of foods){const y=f.cy??f.y;ctx.fillStyle=`rgba(${TH.plank},.9)`;ctx.beginPath();ctx.arc(f.x,y,4,0,7);ctx.fill();}}
   if(state==='play'&&toastT>0){ctx.save();ctx.globalAlpha=Math.min(1,toastT/.3);ctx.textAlign='center';ctx.font='700 22px Fredoka, system-ui, sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(2,16,29,.7)';const ty=P.y-40-(1-Math.min(1,toastT))*14;ctx.strokeText(toast,P.x,ty);ctx.fillStyle=toast==='Close!'?'#ffffff':'#ffe066';ctx.fillText(toast,P.x,ty);ctx.restore();}
   if(state==='play'&&gentle&&t<2.6&&score===0){const a=Math.min(1,(2.6-t)/.5),bob=Math.sin(t*8)*6;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.font='700 24px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText('Tap to swim up',LW/2,LH*0.62);ctx.fillStyle='#ffffff';ctx.fillText('Tap to swim up',LW/2,LH*0.62);ctx.font='36px system-ui, sans-serif';ctx.fillText('\u{1F446}',LW/2,LH*0.62+48+bob);ctx.restore();}
   if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash*.5})`;ctx.fillRect(-60,-60,LW+120,LH+120);}
-  if(mode!=='endless'&&state==='play'&&t<2.4){ctx.save();ctx.globalAlpha=Math.min(1,(2.4-t)/0.5);ctx.textAlign='center';ctx.font='700 15px Fredoka, system-ui, sans-serif';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText(mode==='week'?'WEEKLY CUP':mode==='chal'?'BEAT '+markLabel.toUpperCase()+'\u2019S '+chal.s:'TODAY\u2019S REEF',LW/2,LH*0.3-26);ctx.font='700 30px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText(TH.name,LW/2,LH*0.3+6);ctx.fillStyle='#ffffff';ctx.fillText(TH.name,LW/2,LH*0.3+6);ctx.restore();}
+  if(mode!=='endless'&&state==='play'&&t<2.4){ctx.save();ctx.globalAlpha=Math.min(1,(2.4-t)/0.5);ctx.textAlign='center';ctx.font='700 15px Fredoka, system-ui, sans-serif';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText(mode==='week'?'WEEKLY CUP':mode==='chal'?'BEAT '+markLabel.toUpperCase()+'\u2019S '+chal.s:'TODAY\u2019S REEF',LW/2,LH*0.3-26);ctx.font='700 30px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText(TH.name,LW/2,LH*0.3+6);ctx.fillStyle='#ffffff';ctx.fillText(TH.name,LW/2,LH*0.3+6);if(twistK){ctx.lineWidth=4;ctx.font='700 17px Fredoka, system-ui, sans-serif';const tn='Twist: '+TWISTS[twistK].name;ctx.strokeText(tn,LW/2,LH*0.3+34);ctx.fillStyle='#ffe066';ctx.fillText(tn,LW/2,LH*0.3+34);ctx.font='500 14px Fredoka, system-ui, sans-serif';const td=TWISTS[twistK].desc[0].toUpperCase()+TWISTS[twistK].desc.slice(1);ctx.strokeText(td,LW/2,LH*0.3+55);ctx.fillStyle='#ffffff';ctx.fillText(td,LW/2,LH*0.3+55);}ctx.restore();}
   for(const p of parts){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();}
   ctx.globalAlpha=1;
 }
@@ -870,9 +940,10 @@ function renderDaily(){
   if(!authUser){st.textContent='Sign in on the World tab to see today\u2019s scores.';bd.innerHTML='';return;}
   if(!dReady){st.textContent='Loading today\u2019s scores\u2026';return;}
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
-  st.textContent=dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!';
+  const md=medalsFor(dDay||dayKey()),tw=dailyTwist(dDay||dayKey());
+  st.textContent=(dPlayers.length?'Best scores on today\u2019s reef':'No one has dived today yet. Be the first!')+' \u00b7 \u{1F949} '+md.b+' \u{1F948} '+md.s+' \u{1F947} '+md.g+(tw?' \u00b7 '+tw.name+': '+tw.desc:'');
   bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
-    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+    dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}${MEDAL[medalOf(p.best,md)]?' '+MEDAL[medalOf(p.best,md)]:''}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
 let wPlayers=[],wReady=false,wUnsub=null,wWeek='',wPosting=false,wMine=null,wMineReady=false,wMineSub=null;
 function postWeek(){
@@ -980,13 +1051,55 @@ function fbInit(){
         renderFriends();
       },err=>{clearTimeout(timer);$('fStatus').textContent='Couldn\u2019t load the leaderboard ('+(err&&err.code||'error')+').';});
     }
+    if(u){const mc=u.uid.slice(0,8),n0=friends.length;friends=friends.filter(f=>f.c!==mc);if(friends.length!==n0)save('jdFriends',friends);}
     subDaily();renderDaily();subWeek();renderWeek();
     renderFriends();
   });
 }
-function setTab(n){for(const k of ['F','D','W','M']){const on=k===n;$('tab'+k).classList.toggle('on',on);$('tab'+k).setAttribute('aria-selected',on);$('pane'+k).classList.toggle('hide',!on);}}
-for(const k of ['F','D','W','M'])$('tab'+k).addEventListener('click',()=>setTab(k));
-function openSc(){subDaily();subWeek();renderBoard();renderFriends();renderDaily();renderWeek();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
+// ---------- friends board ----------
+let friends=load('jdFriends',[]);if(!Array.isArray(friends))friends=[];
+let scope='all',curTab='F',frSeq=0;
+const CODE_RE=/^[A-Za-z0-9]{8}$/;
+const myCode=()=>myId?myId.slice(0,8):'';
+function frLink(){return GAME_URL+'?friend='+myCode()+(myName?'&fn='+encodeURIComponent(myName):'');}
+function addFriend(c,n){if(!CODE_RE.test(c))return 'That code should be 8 letters and numbers.';if(c===myCode())return 'That\u2019s your own code!';
+  const f=friends.find(x=>x.c===c);if(f){if(n)f.n=n;save('jdFriends',friends);return 'Already on your friends list.';}
+  if(friends.length>=50)return 'Your friends list is full (50).';friends.push({c,n:n||''});save('jdFriends',friends);return '';}
+function renderFrTools(){
+  $('myCode').textContent=myCode()||'(sign in to get one)';
+  $('frList').innerHTML=friends.length?'<table><tbody>'+friends.map((f,i)=>`<tr><td>${esc(f.n||'Friend')}</td><td style="font-weight:500;color:var(--ink);opacity:.7">${esc(f.c)}</td><td style="text-align:right"><button type="button" class="linkish" data-rm="${i}" aria-label="Remove ${esc(f.n||f.c)}">Remove</button></td></tr>`).join('')+'</tbody></table>':'';
+}
+$('frList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;friends.splice(+b.dataset.rm,1);save('jdFriends',friends);renderFrTools();renderFrBoard();});
+$('frForm').addEventListener('submit',e=>{e.preventDefault();const v=$('frIn').value.trim();const err=addFriend(v,'');$('frMsg').textContent=err||'Friend added!';if(!err){$('frIn').value='';renderFrTools();renderFrBoard();}});
+$('frCopy').addEventListener('click',async()=>{if(!myCode()){$('frMsg').textContent='Sign in on the World tab first.';return;}try{await navigator.clipboard.writeText(frLink());$('frMsg').textContent='Link copied! Send it to your friends.';}catch(e){$('frMsg').textContent=frLink();}});
+$('frShare').addEventListener('click',async()=>{if(!myCode()){$('frMsg').textContent='Sign in on the World tab first.';return;}const txt='Add me on Jelly Drift \u{1FABC} so we can see each other on the friends leaderboard:';
+  if(navigator.share){try{await navigator.share({text:txt,url:frLink()});}catch(e){}}else{location.href='https://wa.me/?text='+encodeURIComponent(txt+' '+frLink());}});
+async function renderFrBoard(){
+  const st=$('frStatus'),bd=$('frBoard');renderFrTools();
+  if(!db){st.textContent='The leaderboard isn\u2019t set up yet.';bd.innerHTML='';return;}
+  if(!authUser){st.textContent='Sign in on the World tab (Everyone) to use the friends board.';bd.innerHTML='';return;}
+  const path=curTab==='D'?'daily/'+dayKey()+'/scores':curTab==='W'?'weekly/'+weekKey()+'/scores':'players';
+  const label=curTab==='D'?'today\u2019s reef':curTab==='W'?'this week\u2019s cup':'best scores';
+  const seq=++frSeq;st.textContent='Loading your friends\u2026';
+  const codes=[myCode(),...friends.map(f=>f.c)].filter(Boolean),FP=firebase.firestore.FieldPath.documentId();
+  const res=await Promise.all(codes.map(c=>db.collection(path).where(FP,'>=',c).where(FP,'<',c+'~').limit(1).get().then(q=>q.docs[0]||null).catch(()=>null)));
+  if(seq!==frSeq)return;
+  const seen=new Set(),rows=[];for(const d of res){if(!d||seen.has(d.id))continue;seen.add(d.id);const pl=toPlayer(d);if(pl.best>0)rows.push(pl);}
+  rows.sort((a,b)=>b.best-a.best);
+  const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name,md=curTab==='D'?medalsFor(dayKey()):null;
+  st.textContent=friends.length?(rows.length?'You and your friends: '+label:'None of your friends have a score on '+label+' yet.'):'Add friends below to see how you compare.';
+  bd.innerHTML=rows.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
+    rows.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}${md&&MEDAL[medalOf(p.best,md)]?' '+MEDAL[medalOf(p.best,md)]:''}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+}
+function applyScope(){const fr=scope==='fr'&&curTab!=='M';$('scope').classList.toggle('hide',curTab==='M');
+  $('scAll').classList.toggle('on',scope==='all');$('scFr').classList.toggle('on',scope==='fr');
+  for(const k of ['F','D','W','M'])$('pane'+k).classList.toggle('hide',k!==curTab||fr);
+  $('paneFr').classList.toggle('hide',!fr);if(fr)renderFrBoard();}
+$('scAll').addEventListener('click',()=>{scope='all';applyScope();});
+$('scFr').addEventListener('click',()=>{scope='fr';applyScope();});
+function setTab(n){curTab=n;for(const k of ['F','D','W','M']){const on=k===n;$('tab'+k).classList.toggle('on',on);$('tab'+k).setAttribute('aria-selected',on);$('pane'+k).classList.toggle('hide',!on);}}
+for(const k of ['F','D','W','M'])$('tab'+k).addEventListener('click',()=>{setTab(k);applyScope();});
+function openSc(){subDaily();subWeek();renderBoard();renderFriends();renderDaily();renderWeek();applyScope();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
 $('openSc1').addEventListener('click',openSc);$('openSc2').addEventListener('click',openSc);
 $('closeSc').addEventListener('click',()=>$('scModal').classList.add('hide'));
 $('clearSc').addEventListener('click',()=>$('confirm').classList.remove('hide'));
@@ -1008,13 +1121,15 @@ function showChal(){
   $('chSub').textContent=sub+'.';$('chBox').classList.remove('hide');$('tapTip').classList.add('hide');$('intro').classList.add('hide');$('who').classList.add('hide');
 }
 chal=readChal();
-if(chal){try{history.replaceState(null,'',location.pathname);}catch(e){}}
+const frParam=(()=>{try{const q=new URLSearchParams(location.search),c=q.get('friend')||'';if(!CODE_RE.test(c))return null;return {c,n:(q.get('fn')||'').replace(/[^\p{L}\p{N} .'_-]/gu,'').replace(/\s+/g,' ').trim().slice(0,16)};}catch(e){return null;}})();
+if(chal||frParam){try{history.replaceState(null,'',location.pathname);}catch(e){}}
+if(frParam){const err=addFriend(frParam.c,frParam.n);if(!err){$('friendTip').textContent='\u{1F44B} '+(frParam.n||'Your friend')+' is now on your friends list. See them in Scores \u2192 Friends.';$('friendTip').classList.remove('hide');}}
 showChal();
 $('ownGame').addEventListener('click',()=>goHome());
-updWho();updDailyTip();updWeekTip();updSeasonTip();
+updWho();updDailyTip();updWeekTip();updSeasonTip();updGoals();
 fbInit();
 // Android back: close a pop-up first, then go to the start screen, and only then leave the app.
-function goHome(){state='ready';mode='endless';TH=endlessTheme();reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();updWeekTip();showChal();}
+function goHome(){state='ready';mode='endless';twistK='';TH=endlessTheme();reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();updWeekTip();showChal();}
 try{history.pushState({jd:1},'');}catch(e){}
 addEventListener('popstate',()=>{
   const open=['crModal','scModal','shModal','awModal'].filter(id=>!$(id).classList.contains('hide'));
