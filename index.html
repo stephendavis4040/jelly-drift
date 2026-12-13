@@ -133,7 +133,7 @@ tr.me td{background:rgba(255,122,198,.15)}
     <div class="panel box">
       <h2>Washed up!</h2>
       <p class="tip" id="modeLine" style="margin-top:-6px"></p>
-      <div class="stats"><div><b id="fs">0</b><span>Score</span></div><div><b id="fb">0</b><span>Best</span></div></div>
+      <div class="stats"><div><b id="fs">0</b><span>Score</span></div><div><b id="fb">0</b><span id="fbl">Best</span></div></div>
       <div id="newbest"></div>
       <div id="unlockMsg"></div>
       <div id="rankMsg"></div>
@@ -474,8 +474,11 @@ function die(cause){
       else rm='You\u2019re #1 in the world. For now\u2026';}
   }
   setTimeout(()=>{
-    $('fs').textContent=score;$('fb').textContent=best;
-    $('modeLine').textContent=mode==='daily'?TH.name+' \u00b7 today\u2019s best '+dailyLocal.best+(curStreak()?' \u00b7 \u{1F525} '+curStreak()+'-day streak'+(streakUp&&curStreak()>1?'!':''):''):mode==='week'?'Weekly cup \u00b7 '+TH.name+' \u00b7 your best this week '+weekLocal.best:mode==='chal'?'Challenge from '+(chal.n||'a friend')+' \u00b7 their score '+chal.s:'Endless dive';
+    $('fs').textContent=score;
+    if(mode==='daily'){$('fb').textContent=dailyLocal.best;$('fbl').textContent='Today\u2019s best';}
+    else if(mode==='week'){$('fb').textContent=weekLocal.best;$('fbl').textContent='Week\u2019s best';}
+    else{$('fb').textContent=best;$('fbl').textContent='Best';}
+    $('modeLine').textContent=mode==='daily'?'Daily dive \u00b7 '+TH.name+(curStreak()?' \u00b7 \u{1F525} '+curStreak()+'-day streak'+(streakUp&&curStreak()>1?'!':''):''):mode==='week'?'Weekly cup \u00b7 '+TH.name:mode==='chal'?'Challenge from '+(chal.n||'a friend')+' \u00b7 their score '+chal.s:'Endless dive';
     $('achMsg').textContent=newAch.length?'\u{1F3C6} Achievement: '+newAch[0].name+(newAch.length>1?' (+'+(newAch.length-1)+' more)':''):'';
     $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?(mode==='week'?'New best in this week\u2019s cup!':'New best on today\u2019s reef!'):'');
     $('share').textContent=mode==='chal'?'Send it back':'Challenge a friend';
