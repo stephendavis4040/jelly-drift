@@ -103,14 +103,14 @@ tr.me td{background:rgba(255,122,198,.15)}
   <canvas id="c"></canvas>
   <button id="snd" type="button" aria-label="Sound on">🔊</button>
   <div id="hud"><div id="score" class="hide">0</div></div>
-  <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 bonus</div></div>
+  <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 plankton</div></div>
 
   <div class="card" id="start">
     <div class="panel">
       <h1>Jelly Drift</h1>
       <p>Pulse through the reef. How deep can you go?</p>
       <p id="who"></p>
-      <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton for +1 bonus point each.</p>
+      <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
       <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
       <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Awards</button><button class="alt" id="openSc1">Scores</button></div>
@@ -256,17 +256,25 @@ document.addEventListener('pointerdown',()=>startMusic());
 document.addEventListener('keydown',()=>startMusic());
 document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(soundOn)ac.resume();});
 setSnd();
-setTimeout(()=>{try{musicData=buildMusic();}catch(e){}},800);
+setTimeout(()=>{
+  try{
+    const src='const buildMusic='+buildMusic.toString()+';const m=buildMusic();postMessage(m,[m.L.buffer,m.R.buffer]);';
+    const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    w.onmessage=e=>{musicData=e.data;w.terminate();};
+    w.onerror=()=>{w.terminate();try{musicData=buildMusic();}catch(_){}};
+  }catch(e){try{musicData=buildMusic();}catch(_){}}
+},300);
 function blip(f,d,type){if(!soundOn)return;try{ensureAC();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.6,ac.currentTime+d);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
-function reset(){t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
-function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' bonus';}
+function reset(){reefN=0;freeze=0;flash=0;t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
+function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' plankton';}
 function updWho(){$('who').textContent='Swimming as '+cre.name+' · '+cre.perk;}
 
 function dayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
   let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-let mode='endless',drng=Math.random,curDay=dayKey();
+let mode='endless',drng=Math.random,curDay=dayKey(),reefN=0,gentle=false,freeze=0,flash=0,bestMark=0;
+const BASE_PERKS={r:14,gap:0,grav:1,reach:0};let pk=BASE_PERKS;
 const rnd=()=>mode==='daily'?drng():Math.random();
 let dailyLocal=load('jdDaily',{day:'',best:0});if(!dailyLocal||dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};
 let streak=load('jdStreak',{last:'',count:0});if(!streak||typeof streak.count!=='number')streak={last:'',count:0};
@@ -276,12 +284,17 @@ function curStreak(){return (streak.last===dayKey()||streak.last===yesterKey())?
 function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};const sk=curStreak();
   $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+' \u00b7 '+(dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
 function spawnReef(){
-  const gap=Math.max(126,156-score*1.0)+cre.gap;
-  const top=90+rnd()*(LH-260-gap);
-  const moving=score>=12&&rnd()<.5;
-  const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+rnd()*25:0,ph:rnd()*6,scored:false,seed:rnd()};
+  // Every reef draws exactly ten random numbers and depends only on its own number,
+  // so the Daily Dive layout is identical for every player whatever they do.
+  const n=reefN++,R=[rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd()];
+  let gap=Math.max(126,156-n*1.0);
+  if(mode!=='daily'&&gentle&&n<5)gap=170;
+  gap+=pk.gap;
+  const top=90+R[0]*(LH-260-gap);
+  const moving=n>=12&&R[1]<.5;
+  const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+R[2]*25:0,ph:R[3]*6,scored:false,seed:R[4],n,minClear:99};
   reefs.push(r);
-  if(rnd()<.55)foods.push({x:nextX+r.w/2+(rnd()<.5?0:110),y:top+gap/2+(rnd()-.5)*gap*.4,ref:rnd()<.5?r:null,got:false,ph:rnd()*6});
+  if(R[5]<.55)foods.push({x:nextX+r.w/2+(R[6]<.5?0:110),y:top+gap/2+(R[7]-.5)*gap*.4,ref:R[8]<.5?r:null,got:false,ph:R[9]*6});
   nextX+=210;
 }
 
@@ -289,6 +302,9 @@ const modalOpen=()=>['crModal','scModal','shModal','awModal'].some(id=>!$(id).cl
 function begin(m){
   if(m==='endless'||m==='daily')mode=m;
   if(mode==='daily'){curDay=dayKey();drng=seeded('jelly-drift-'+curDay);TH=dailyTheme(curDay);}else TH=THEMES[0];
+  pk=mode==='daily'?BASE_PERKS:cre;
+  gentle=mode!=='daily'&&(+life.games||0)<3;
+  bestMark=mode==='daily'?(dailyLocal.day===curDay?dailyLocal.best:0):best;
   $('start').classList.add('hide');$('over').classList.add('hide');
   reset();state='play';$('score').classList.remove('hide');$('chips').classList.remove('hide');pulse();
 }
@@ -319,7 +335,7 @@ $('again').addEventListener('click',()=>begin());
 
 function hitRect(cx,cy,r,x,y,w,h){const nx=Math.max(x,Math.min(cx,x+w)),ny=Math.max(y,Math.min(cy,y+h));return (cx-nx)**2+(cy-ny)**2<r*r;}
 function die(){
-  state='over';shake=12;blip(120,.4,'sawtooth');burst(P.x,P.y,'#ff7ac6',26);
+  state='over';shake=12;freeze=.12;flash=1;blip(120,.4,'sawtooth');try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}burst(P.x,P.y,'#ff7ac6',26);
   const before=best;const nb=score>best;
   if(nb){best=score;save('jellyBest',best);}
   life.games++;life.plankton+=runPlank;save('jdLife',life);
@@ -357,7 +373,7 @@ function die(){
     $('over').classList.remove('hide');overAt=performance.now();
   },450);
 }
-let lastRun=null;
+let lastRun=null,toast='',toastT=0;
 // ---------- achievements ----------
 let used=load('jdUsed',[]);if(!Array.isArray(used))used=[];
 let achieved=load('jdAch',{});if(!achieved||typeof achieved!=='object')achieved={};
@@ -462,22 +478,27 @@ function update(dt){
   if(state==='ready'){P.x=LW*0.5;P.y=LH*0.8+Math.sin(t*2.4)*10;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
   if(state==='play'){
     speed=Math.min(215,150+score*2.5);
-    P.vy+=G*cre.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
-    if(P.y<cre.r){P.y=cre.r;P.vy=0;}
-    if(P.y>LH-40-cre.r){P.y=LH-40-cre.r;die();}
+    P.vy+=G*pk.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
+    if(P.y<pk.r){P.y=pk.r;P.vy=0;}
+    if(P.y>LH-40-pk.r){P.y=LH-40-pk.r;die();}
     while(nextX<LW+120)spawnReef();
     nextX-=speed*dt;
     for(const r of reefs){r.x-=speed*dt;if(r.amp)r.top=r.base+Math.sin(t*1.6+r.ph)*r.amp;
-      if(!r.scored&&r.x+r.w<P.x){r.scored=true;score++;blip(660,.08,'square');updHud();}
-      if(state==='play'&&(hitRect(P.x,P.y,cre.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,cre.r-2,r.x,r.top+r.gap,r.w,LH)))die();
+      if(P.x+pk.r>r.x&&P.x-pk.r<r.x+r.w)r.minClear=Math.min(r.minClear,P.y-r.top-(pk.r-2),r.top+r.gap-P.y-(pk.r-2));
+      if(!r.scored&&r.x+r.w<P.x){r.scored=true;score++;blip(660*Math.pow(2,Math.min(score,24)/12),.08,'square');
+        if(r.minClear<6){blip(1320,.18,'triangle');burst(P.x,P.y,'#ffffff',10);toast='Close!';toastT=.8;try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}}
+        if(bestMark>0&&score===bestMark+1){toast='New best!';toastT=1.2;blip(990,.25,'triangle');}
+        updHud();}
+      if(state==='play'&&(hitRect(P.x,P.y,pk.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,pk.r-2,r.x,r.top+r.gap,r.w,LH)))die();
     }
     reefs=reefs.filter(r=>r.x>-100);
     for(const f of foods){f.x-=speed*dt;const fy=f.ref?f.y+(f.ref.top-f.ref.base):f.y;f.cy=fy+Math.sin(t*3+f.ph)*5;
-      if(!f.got&&(f.x-P.x)**2+(f.cy-P.y)**2<(cre.r+10+cre.reach)**2){f.got=true;runPlank++;score++;blip(880,.1,'sine');burst(f.x,f.cy,'#c6ff8a',8);
+      if(!f.got&&(f.x-P.x)**2+(f.cy-P.y)**2<(pk.r+10+pk.reach)**2){f.got=true;runPlank++;blip(880,.1,'sine');burst(f.x,f.cy,'#c6ff8a',8);
         updHud();}}
     foods=foods.filter(f=>f.x>-30&&!f.got);
   }
-  if(state==='over'){P.vy+=G*.5*dt;P.y=Math.min(LH-40-cre.r,P.y+P.vy*dt);}
+  if(state==='over'){P.vy+=G*.5*dt;P.y=Math.min(LH-40-pk.r,P.y+P.vy*dt);}
+  if(toastT>0)toastT-=dt;flash=Math.max(0,flash-dt*4);
   P.squish=Math.max(0,P.squish-dt*3);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt*1.4}
   parts=parts.filter(p=>p.life>0);
@@ -539,6 +560,7 @@ function drawReef(r){
   ctx.fillStyle=CO[3];rr(ctx,x-6,by,w+12,22,10);ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.25)';
   for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(x+10+((i*37+r.seed*50)%(w-16)),by+40+i*38,4+((i+r.seed*9)%3),0,7);ctx.fill();}
+  if(bestMark>0&&r.n===bestMark){ctx.save();ctx.strokeStyle='rgba(255,224,102,.9)';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.shadowColor='#ffe066';ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(x+w/2,r.top);ctx.lineTo(x+w/2,by);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffe066';ctx.font='700 12px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.fillText('BEST',x+w/2,r.top+16);ctx.restore();}
   ctx.strokeStyle=CO[1];ctx.lineWidth=5;ctx.lineCap='round';
   for(let i=0;i<3;i++){const bx=x+8+i*24;ctx.beginPath();ctx.moveTo(bx,by+2);ctx.lineTo(bx+(i-1)*4,by-8-((r.seed*10+i*3)%6));ctx.stroke();}
 }
@@ -651,6 +673,9 @@ function draw(){
   ctx.lineTo(LW+50,LH);ctx.fill();
   ctx.fillStyle=TH.floor[1];ctx.fillRect(-50,LH-24,LW+100,30);
   drawPlayer();
+  if(state==='play'&&toastT>0){ctx.save();ctx.globalAlpha=Math.min(1,toastT/.3);ctx.textAlign='center';ctx.font='700 22px Fredoka, system-ui, sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(2,16,29,.7)';const ty=P.y-40-(1-Math.min(1,toastT))*14;ctx.strokeText(toast,P.x,ty);ctx.fillStyle=toast==='Close!'?'#ffffff':'#ffe066';ctx.fillText(toast,P.x,ty);ctx.restore();}
+  if(state==='play'&&gentle&&t<2.6&&score===0){const a=Math.min(1,(2.6-t)/.5),bob=Math.sin(t*8)*6;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.font='700 24px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText('Tap to swim up',LW/2,LH*0.62);ctx.fillStyle='#ffffff';ctx.fillText('Tap to swim up',LW/2,LH*0.62);ctx.font='36px system-ui, sans-serif';ctx.fillText('\u{1F446}',LW/2,LH*0.62+48+bob);ctx.restore();}
+  if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash*.5})`;ctx.fillRect(-60,-60,LW+120,LH+120);}
   if(mode==='daily'&&state==='play'&&t<2.4){ctx.save();ctx.globalAlpha=Math.min(1,(2.4-t)/0.5);ctx.textAlign='center';ctx.font='700 15px Fredoka, system-ui, sans-serif';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText('TODAY\u2019S REEF',LW/2,LH*0.3-26);ctx.font='700 30px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText(TH.name,LW/2,LH*0.3+6);ctx.fillStyle='#ffffff';ctx.fillText(TH.name,LW/2,LH*0.3+6);ctx.restore();}
   for(const p of parts){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();}
   ctx.globalAlpha=1;
@@ -726,8 +751,8 @@ function postBest(force){
   if(nb<=0&&!force)return;
   if(!force&&myDoc&&rb>=nb&&myDoc.name===myName&&(myDoc.cc||'')===CC)return;
   posting=true;
-  db.doc('players/'+myId).set({name:myName,best:nb,creature:(myDoc&&rb>=best&&myDoc.creature)?String(myDoc.creature):cre.id,cc:CC,at:Date.now()})
-    .catch(()=>{$('fStatus').textContent='Couldn’t save to the leaderboard. Check your connection.';})
+  db.doc('players/'+myId).set({name:myName,best:Math.min(nb,500),creature:(myDoc&&rb>=best&&myDoc.creature)?String(myDoc.creature):cre.id,cc:CC,at:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(()=>{setTimeout(()=>postBest(false),21000);})
     .finally(()=>{posting=false;});
 }
 let dPlayers=[],dReady=false,dUnsub=null,dDay='',dPosting=false,dMine=null,dMineReady=false,dMineSub=null;
@@ -736,8 +761,8 @@ function postDaily(){
   const mb=dMine?Math.max(0,Math.floor(+dMine.best||0)):0;
   if(dMine&&mb>=dailyLocal.best&&dMine.name===myName)return;
   dPosting=true;
-  db.doc('daily/'+dDay+'/scores/'+myId).set({name:myName,best:Math.max(dailyLocal.best,mb),creature:cre.id,cc:CC,at:Date.now()})
-    .catch(()=>{$('dStatus').textContent='Couldn\u2019t save today\u2019s score. Check your connection.';})
+  db.doc('daily/'+dDay+'/scores/'+myId).set({name:myName,best:Math.min(Math.max(dailyLocal.best,mb),500),creature:cre.id,cc:CC,at:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(()=>{setTimeout(()=>postDaily(),21000);})
     .finally(()=>{dPosting=false;});
 }
 function subDaily(){
@@ -845,9 +870,18 @@ $('yesClr').addEventListener('click',()=>{scores=[];lastRun=null;save('jdScores'
 
 updWho();updDailyTip();
 fbInit();
+// Android back: close a pop-up first, then go to the start screen, and only then leave the app.
+function goHome(){state='ready';TH=THEMES[0];reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();}
+try{history.pushState({jd:1},'');}catch(e){}
+addEventListener('popstate',()=>{
+  const open=['crModal','scModal','shModal','awModal'].filter(id=>!$(id).classList.contains('hide'));
+  if(open.length){open.forEach(id=>$(id).classList.add('hide'));try{history.pushState({jd:1},'');}catch(e){}return;}
+  if(state!=='ready'){goHome();try{history.pushState({jd:1},'');}catch(e){}return;}
+});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let last=performance.now();
-function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();if(!$('crModal').classList.contains('hide'))drawPreviews();requestAnimationFrame(loop);}
+const STEP=1/120;let acc=0;
+function loop(now){const el=Math.min(.25,(now-last)/1000);last=now;if(freeze>0){freeze-=el;}else{acc+=el;while(acc>=STEP){update(STEP);acc-=STEP;}}draw();if(!$('crModal').classList.contains('hide'))drawPreviews();requestAnimationFrame(loop);}
 reset();requestAnimationFrame(loop);
 }
 </script>
