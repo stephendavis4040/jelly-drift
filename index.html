@@ -100,6 +100,8 @@ tr.me td{background:rgba(255,122,198,.15)}
 .aw .bar{height:6px;border-radius:3px;background:rgba(127,246,255,.15);margin-top:5px;overflow:hidden}
 .aw .bar span{display:block;height:100%;background:var(--glow)}
 .row button.alt{padding:10px 18px}
+@media (max-height:780px){h1{font-size:42px}.panel p{margin:4px 0}.tip{font-size:13px}#start button{min-height:42px;font-size:17px;padding:8px 20px}#start .row{margin-top:10px}#start .row button.alt{padding:8px 14px;font-size:16px}#seasonTip{font-size:14px}}
+@media (max-width:380px){#start .row button.alt{padding:8px 12px;font-size:15px}#start .row{gap:8px}}
 .linkish{background:none;box-shadow:none;color:var(--glow);text-decoration:underline;padding:4px;min-height:0;font-size:14px;font-weight:500}
 </style>
 <div id="wrap">
@@ -112,7 +114,7 @@ tr.me td{background:rgba(255,122,198,.15)}
     <div class="panel">
       <h1>Jelly Drift</h1>
       <div id="chBox" class="box hide"><p id="chTitle"></p><p class="tip" id="chSub"></p><div class="row" style="margin-top:8px"><button id="chGo">Accept challenge</button></div></div>
-      <p>Pulse through the reef. How deep can you go?</p>
+      <p id="intro">Pulse through the reef. How deep can you go?</p>
       <p id="seasonTip" class="hide"></p>
       <p id="who"></p>
       <p class="tip" id="tapTip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
@@ -517,9 +519,12 @@ $('closeSh').addEventListener('click',()=>$('shModal').classList.add('hide'));
 $('share').addEventListener('click',openShare);
 function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*160;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,c})}}
 
+let idleCache=0,idleAt=-1;
+function idleY(){if(t-idleAt>0.5||idleAt<0){idleAt=t;const el=document.querySelector('#start .panel');let y=LH*0.8;
+  if(el&&!$('start').classList.contains('hide')){const b=el.getBoundingClientRect().bottom/sc,floor=LH-40-18;y=Math.min(floor,Math.max(b+46,(b+floor)/2+8));}idleCache=y;}return idleCache;}
 function update(dt){
   t+=dt;
-  if(state==='ready'){P.x=LW*0.5;P.y=LH*0.8+Math.sin(t*2.4)*10;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
+  if(state==='ready'){P.x=LW*0.5;P.y=idleY()+Math.sin(t*2.4)*8;P.squish=Math.max(0,Math.sin(t*4.8))*.5;}
   if(state==='play'){
     speed=Math.min(215,150+score*2.5);
     P.vy+=G*pk.grav*dt;P.vy=Math.min(P.vy,560);P.y+=P.vy*dt;
@@ -1000,7 +1005,7 @@ function showChal(){
   if(/^\d{4}-/.test(chal.r))sub+=' (the daily dive from '+new Date(chal.r+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})+')';
   else if(chal.r.indexOf('week-')===0)sub+=' (a weekly cup reef)';
   else if(chal.p)sub+=', swimming as '+cn;
-  $('chSub').textContent=sub+'.';$('chBox').classList.remove('hide');$('tapTip').classList.add('hide');
+  $('chSub').textContent=sub+'.';$('chBox').classList.remove('hide');$('tapTip').classList.add('hide');$('intro').classList.add('hide');$('who').classList.add('hide');
 }
 chal=readChal();
 if(chal){try{history.replaceState(null,'',location.pathname);}catch(e){}}
