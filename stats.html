@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Jelly Drift stats</title>
+<style>
+:root{color-scheme:dark;--bg:#041a2e;--ink:#eafcff;--glow:#7ff6ff;--pink:#ff7ac6;--line:rgba(127,246,255,.18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:820px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:38px;line-height:1.05;margin:0 0 4px;color:var(--glow)}
+.sub{opacity:.75;margin:0 0 22px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:26px}
+.tile{background:rgba(127,246,255,.07);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.tile b{display:block;font-size:38px;line-height:1.1;color:var(--glow)}
+.tile span{font-size:14px;opacity:.8}
+h2{font-size:20px;margin:22px 0 10px}
+.bars{display:grid;gap:6px}
+.r{display:grid;grid-template-columns:96px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:14px;white-space:nowrap}
+.r .t{height:18px;background:rgba(127,246,255,.08);border-radius:9px;overflow:hidden}
+.r .t i{display:block;height:100%;background:linear-gradient(90deg,#3fb6d8,var(--glow));border-radius:9px}
+.r .n{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;opacity:.7;font-weight:500}
+.scroll{overflow-x:auto}
+.note{font-size:13px;opacity:.7;margin-top:18px}
+#st{color:var(--pink)}
+</style>
+</head>
+<body>
+<main>
+<h1>Jelly Drift stats</h1>
+<p class="sub">Anonymous play counts for the last 14 days. <span id="st">Loading…</span></p>
+<div class="tiles">
+  <div class="tile"><b id="tS">–</b><span>Visits today</span></div>
+  <div class="tile"><b id="tR">–</b><span>Dives today</span></div>
+  <div class="tile"><b id="tR14">–</b><span>Dives, last 14 days</span></div>
+  <div class="tile"><b id="tAvg">–</b><span>Average score (14 days)</span></div>
+</div>
+<h2>Dives per day</h2>
+<div class="bars" id="bars"></div>
+<h2>Day by day</h2>
+<div class="scroll"><table><thead><tr><th>Day</th><th>Visits</th><th>Dives</th><th>Daily dives</th><th>Avg score</th><th>Dives per visit</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Counts come from the game in browsers and the Android app. They're anonymous, so a "visit" is one opening of the game, not one person. Days follow each player's own clock.</p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const firebaseConfig={
+  apiKey:"AIzaSyC1PJdEBca7h_RJAlO7bNWoQz9cqq4EPok",
+  authDomain:"jelly-drift-5cbaa.firebaseapp.com",
+  projectId:"jelly-drift-5cbaa",
+  appId:"1:990691345650:web:b1e8ad52eac32f49d67c6b"
+};
+const $=id=>document.getElementById(id);
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const label=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d);}
+async function go(){
+  if(!window.firebase){$('st').textContent='Couldn\u2019t load. Check your connection.';return;}
+  firebase.initializeApp(firebaseConfig);const db=firebase.firestore();
+  const snaps=await Promise.all(days.map(d=>db.doc('stats/'+key(d)).get().catch(()=>null)));
+  const rows=days.map((d,i)=>{const x=snaps[i]&&snaps[i].exists?snaps[i].data():{};const n=v=>Math.max(0,Math.floor(+v||0));
+    return {d,s:n(x.sessions),r:n(x.runs),p:n(x.points),dd:n(x.daily)};});
+  const today=rows[rows.length-1],sumR=rows.reduce((a,b)=>a+b.r,0),sumP=rows.reduce((a,b)=>a+b.p,0);
+  $('tS').textContent=today.s;$('tR').textContent=today.r;$('tR14').textContent=sumR;$('tAvg').textContent=sumR?(sumP/sumR).toFixed(1):'–';
+  const max=Math.max(1,...rows.map(r=>r.r));
+  $('bars').innerHTML=rows.map(r=>`<div class="r"><span>${label(r.d)}</span><div class="t"><i style="width:${(r.r/max*100).toFixed(1)}%"></i></div><span class="n">${r.r}</span></div>`).join('');
+  $('rows').innerHTML=rows.slice().reverse().map(r=>`<tr><td>${label(r.d)}</td><td>${r.s}</td><td>${r.r}</td><td>${r.dd}</td><td>${r.r?(r.p/r.r).toFixed(1):'–'}</td><td>${r.s?(r.r/r.s).toFixed(1):'–'}</td></tr>`).join('');
+  $('st').textContent='Updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'.';
+}
+go().catch(e=>{$('st').textContent='Couldn\u2019t load the stats ('+(e&&e.code||'error')+').';});
+}
+</script>
+</body>
+</html>

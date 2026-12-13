@@ -34,6 +34,7 @@ button:active{transform:translateY(2px)}
 <style>
 #wrap{position:fixed;inset:0}
 canvas#c{display:block;width:100%;height:100%}
+#snd{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:12px;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(4,26,46,.6);box-shadow:inset 0 0 0 2px rgba(127,246,255,.4);color:#fff;font-size:20px;z-index:6;line-height:46px}
 #hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:0;right:0;display:flex;justify-content:center;pointer-events:none;font-weight:700}
 #score{font-size:52px;line-height:1;text-shadow:0 0 18px rgba(127,246,255,.7),0 3px 0 #02101d}
 #chips{position:absolute;top:calc(env(safe-area-inset-top,0px) + 22px);right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;font-size:14px}
@@ -54,7 +55,7 @@ h2{font-size:30px;line-height:1.1;margin:0 0 12px;color:var(--glow)}
 #who{font-size:15px;opacity:.9}
 .pulse{animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-6px)}}
-.modal{position:absolute;inset:0;background:rgba(2,12,22,.72);display:grid;place-items:center;padding:16px;z-index:5}
+.modal{position:absolute;inset:0;background:rgba(2,12,22,.72);display:grid;place-items:center;padding:16px;z-index:7}
 .modal .box{width:min(420px,100%);max-height:calc(100% - 20px);overflow:auto;text-align:center}
 #grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
 .cr{border-radius:16px;padding:10px;background:rgba(127,246,255,.06);border:2px solid rgba(127,246,255,.18);color:var(--ink);font:inherit;box-shadow:none;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
@@ -79,6 +80,7 @@ tr.me td{background:rgba(255,122,198,.15)}
 .nrow input{flex:1;font:500 16px Fredoka,system-ui,sans-serif;padding:10px 14px;border-radius:99px;border:2px solid rgba(127,246,255,.4);background:rgba(2,12,22,.6);color:var(--ink);min-height:46px}
 .nrow input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .nrow button{padding:8px 18px}
+#achMsg{color:#ffe066;font-weight:700;min-height:0}
 #rankMsg{color:var(--glow);font-weight:700;min-height:1.2em}
 #authRow{margin-bottom:10px}#authRow:empty{display:none}
 #shImg{width:min(220px,60%);height:auto;border-radius:16px;display:block;margin:0 auto 12px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
@@ -86,10 +88,20 @@ tr.me td{background:rgba(255,122,198,.15)}
 .socials a,.socials button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:99px;font:700 16px Fredoka,system-ui,sans-serif;text-decoration:none;color:#fff;padding:8px 12px;box-shadow:none}
 .socials a:focus-visible,.socials button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .socials svg{width:20px;height:20px;flex:none}
+.aw{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 4px;border-top:1px solid rgba(127,246,255,.15)}
+.aw:first-child{border-top:0}
+.aw i{font-style:normal;font-size:26px;width:36px;text-align:center;flex:none}
+.aw b{display:block;font-size:16px}
+.aw small{display:block;font-size:13px;opacity:.8}
+.aw.lock{opacity:.6}
+.aw .bar{height:6px;border-radius:3px;background:rgba(127,246,255,.15);margin-top:5px;overflow:hidden}
+.aw .bar span{display:block;height:100%;background:var(--glow)}
+.row button.alt{padding:10px 18px}
 .linkish{background:none;box-shadow:none;color:var(--glow);text-decoration:underline;padding:4px;min-height:0;font-size:14px;font-weight:500}
 </style>
 <div id="wrap">
   <canvas id="c"></canvas>
+  <button id="snd" type="button" aria-label="Sound on">🔊</button>
   <div id="hud"><div id="score" class="hide">0</div></div>
   <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 bonus</div></div>
 
@@ -101,7 +113,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton for +1 bonus point each.</p>
       <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
-      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openSc1">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Awards</button><button class="alt" id="openSc1">Scores</button></div>
     </div>
   </div>
 
@@ -113,9 +125,11 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="newbest"></div>
       <div id="unlockMsg"></div>
       <div id="rankMsg"></div>
+      <div id="achMsg"></div>
+      <p class="tip" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Share score</button></div>
       
-      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openSc2">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Awards</button><button class="alt" id="openSc2">Scores</button></div>
     </div>
   </div>
 
@@ -128,6 +142,14 @@ tr.me td{background:rgba(255,122,198,.15)}
     </div>
   </div>
 
+  <div class="modal hide" id="awModal">
+    <div class="box">
+      <h2>Awards</h2>
+      <p class="tip" id="awCount" style="margin-top:-6px"></p>
+      <div id="awList"></div>
+      <div class="row"><button id="closeAw">Done</button></div>
+    </div>
+  </div>
   <div class="modal hide" id="shModal">
     <div class="box">
       <h2>Share your score</h2>
@@ -203,8 +225,39 @@ const P={x:0,y:LH*0.45,vy:0,squish:0};
 const motes=Array.from({length:50},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,s:Math.random()*.3+.1}));
 const weeds=Array.from({length:14},(_,i)=>({x:i/14,h:60+Math.random()*90,p:Math.random()*6}));
 
-let ac=null;
-function blip(f,d,type){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.6,ac.currentTime+d);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+let ac=null,soundOn=load('jdSound',true)!==false,music=null,musicGain=null,musicBuf=null,musicData=null;
+function ensureAC(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac;}
+function buildMusic(){
+  const sr=44100,dur=24,n=Math.floor(sr*dur),L=new Float32Array(n),R=new Float32Array(n);
+  const hz=m=>440*Math.pow(2,(m-69)/12),bar=3;
+  const chords=[[57,60,64,67],[53,57,60,64],[48,52,55,59],[55,59,62,64]];
+  for(let b=0;b<8;b++){const ch=chords[b%4],i0=Math.floor(b*bar*sr),len=Math.floor(bar*sr);
+    for(const m of ch){const f1=hz(m)*1.003,f2=hz(m)*0.997;
+      for(let i=0;i<len;i++){const tt=i/sr,e=Math.min(1,tt/0.9)*Math.min(1,(bar-tt)/0.9)*0.05;L[i0+i]+=Math.sin(6.2832*f1*tt)*e;R[i0+i]+=Math.sin(6.2832*f2*tt)*e;}}
+    const fb=hz(ch[0]-12);for(let i=0;i<len;i++){const tt=i/sr,e=Math.exp(-tt*1.3)*0.12;const v=Math.sin(6.2832*fb*tt)*e;L[i0+i]+=v;R[i0+i]+=v;}}
+  const pent=[69,72,74,76,79,81,84];let sd=11;const rr=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  for(let k=0;k<64;k++){if(rr()>0.45)continue;const t0=k*0.375,f=hz(pent[Math.floor(rr()*pent.length)]),pan=rr();
+    for(const [dl,g] of [[0,0.07],[0.375,0.025],[0.75,0.01]]){const i0=Math.floor((t0+dl)*sr),len=Math.floor(1.4*sr);
+      for(let i=0;i<len&&i0+i<n;i++){const tt=i/sr,v=Math.sin(6.2832*f*tt)*Math.exp(-tt*3.2)*g*Math.min(1,tt*200);L[i0+i]+=v*(1-pan*0.6);R[i0+i]+=v*(0.4+pan*0.6);}}}
+  let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(L[i]),Math.abs(R[i]));const sc=0.8/(pk||1);
+  const fade=Math.floor(0.05*sr);for(let i=0;i<n;i++){let g=sc;if(i<fade)g*=i/fade;if(i>n-fade)g*=(n-i)/fade;L[i]*=g;R[i]*=g;}
+  return {L,R,n,sr};
+}
+function startMusic(){
+  if(!soundOn)return;
+  try{ensureAC();if(!music){if(!musicData){setTimeout(startMusic,300);return;}if(!musicBuf){musicBuf=ac.createBuffer(2,musicData.n,musicData.sr);musicBuf.copyToChannel(musicData.L,0);musicBuf.copyToChannel(musicData.R,1);}musicGain=ac.createGain();musicGain.gain.value=0;musicGain.connect(ac.destination);
+    music=ac.createBufferSource();music.buffer=musicBuf;music.loop=true;music.connect(musicGain);music.start();}
+    musicGain.gain.setTargetAtTime(0.16,ac.currentTime,0.6);}catch(e){}
+}
+function stopMusic(){try{if(musicGain&&ac)musicGain.gain.setTargetAtTime(0,ac.currentTime,0.15);}catch(e){}}
+function setSnd(){$('snd').textContent=soundOn?'🔊':'🔇';$('snd').setAttribute('aria-label',soundOn?'Sound on':'Sound off');}
+$('snd').addEventListener('click',()=>{soundOn=!soundOn;save('jdSound',soundOn);setSnd();if(soundOn)startMusic();else stopMusic();});
+document.addEventListener('pointerdown',()=>startMusic());
+document.addEventListener('keydown',()=>startMusic());
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(soundOn)ac.resume();});
+setSnd();
+setTimeout(()=>{try{musicData=buildMusic();}catch(e){}},800);
+function blip(f,d,type){if(!soundOn)return;try{ensureAC();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.6,ac.currentTime+d);g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
 
 function reset(){t=0;score=0;plank=0;runPlank=0;speed=150;reefs=[];foods=[];parts=[];bubbles=[];P.x=LW*0.3;P.y=LH*0.45;P.vy=0;nextX=LW+60;updHud();}
 function updHud(){$('score').textContent=score;$('plk').textContent='✦ '+runPlank+' bonus';}
@@ -216,18 +269,23 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 let mode='endless',drng=Math.random,curDay=dayKey();
 const rnd=()=>mode==='daily'?drng():Math.random();
 let dailyLocal=load('jdDaily',{day:'',best:0});if(!dailyLocal||dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};
-function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};$('dailyTip').textContent=dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!';}
+let streak=load('jdStreak',{last:'',count:0});if(!streak||typeof streak.count!=='number')streak={last:'',count:0};
+function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function yesterKey(){const d=new Date();d.setDate(d.getDate()-1);return keyOf(d);}
+function curStreak(){return (streak.last===dayKey()||streak.last===yesterKey())?streak.count:0;}
+function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};const sk=curStreak();
+  $('dailyTip').textContent=(dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
 function spawnReef(){
-  const gap=Math.max(140,180-score*1.5)+cre.gap;
+  const gap=Math.max(126,156-score*1.0)+cre.gap;
   const top=90+rnd()*(LH-260-gap);
   const moving=score>=12&&rnd()<.5;
   const r={x:nextX,w:64,top,gap,base:top,amp:moving?30+rnd()*25:0,ph:rnd()*6,scored:false,seed:rnd()};
   reefs.push(r);
   if(rnd()<.55)foods.push({x:nextX+r.w/2+(rnd()<.5?0:110),y:top+gap/2+(rnd()-.5)*gap*.4,ref:rnd()<.5?r:null,got:false,ph:rnd()*6});
-  nextX+=220;
+  nextX+=210;
 }
 
-const modalOpen=()=>['crModal','scModal','shModal'].some(id=>!$(id).classList.contains('hide'));
+const modalOpen=()=>['crModal','scModal','shModal','awModal'].some(id=>!$(id).classList.contains('hide'));
 function begin(m){
   if(m==='endless'||m==='daily')mode=m;
   if(mode==='daily'){curDay=dayKey();drng=seeded('jelly-drift-'+curDay);}
@@ -244,7 +302,9 @@ function input(e){
   if(e.target.closest&&e.target.closest('button,.panel'))return;
   e.preventDefault();
   if(state==='ready')begin('endless');else if(state==='play')pulse();
+  else if(state==='over'&&!$('over').classList.contains('hide')&&performance.now()-overAt>350)begin();
 }
+let overAt=0;
 $('wrap').addEventListener('pointerdown',input);
 addEventListener('keydown',e=>{
   if(e.code!=='Space'&&e.code!=='ArrowUp')return;
@@ -263,6 +323,12 @@ function die(){
   const before=best;const nb=score>best;
   if(nb){best=score;save('jellyBest',best);}
   life.games++;life.plankton+=runPlank;save('jdLife',life);
+  if(!used.includes(cre.id)){used.push(cre.id);save('jdUsed',used);}
+  let streakUp=false;
+  if(mode==='daily'){const k=curDay;if(streak.last!==k){streak.count=streak.last===yesterKey()?streak.count+1:1;streak.last=k;save('jdStreak',streak);streakUp=true;}}
+  updDailyTip();
+  const newAch=checkAch();
+  statInc({runs:1,points:Math.min(score,1000),daily:mode==='daily'?1:0});
   lastRun=null;
   if(score>0){const d=new Date(),rec={s:score,c:cre.id,m:mode==='daily'?'d':'e',d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
   let dnb=false;
@@ -282,15 +348,48 @@ function die(){
   }
   setTimeout(()=>{
     $('fs').textContent=score;$('fb').textContent=best;
-    $('modeLine').textContent=mode==='daily'?'Daily dive \u00b7 today\u2019s best '+dailyLocal.best:'Endless dive';
+    $('modeLine').textContent=mode==='daily'?'Daily dive \u00b7 today\u2019s best '+dailyLocal.best+(curStreak()?' \u00b7 \u{1F525} '+curStreak()+'-day streak'+(streakUp&&curStreak()>1?'!':''):''):'Endless dive';
+    $('achMsg').textContent=newAch.length?'\u{1F3C6} Achievement: '+newAch[0].name+(newAch.length>1?' (+'+(newAch.length-1)+' more)':''):'';
     $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?'New best on today\u2019s reef!':'');
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
     makeCard();
-    $('over').classList.remove('hide');
-  },650);
+    $('over').classList.remove('hide');overAt=performance.now();
+  },450);
 }
 let lastRun=null;
+// ---------- achievements ----------
+let used=load('jdUsed',[]);if(!Array.isArray(used))used=[];
+let achieved=load('jdAch',{});if(!achieved||typeof achieved!=='object')achieved={};
+const ACH=[
+ {id:'first',name:'First dive',desc:'Finish your first dive',prog:()=>[life.games,1]},
+ {id:'s5',name:'Getting the hang of it',desc:'Score 5 in one dive',prog:()=>[best,5]},
+ {id:'s10',name:'Double figures',desc:'Score 10 in one dive',prog:()=>[best,10]},
+ {id:'s25',name:'Reef runner',desc:'Score 25 in one dive',prog:()=>[best,25]},
+ {id:'s50',name:'Deep diver',desc:'Score 50 in one dive',prog:()=>[best,50]},
+ {id:'s100',name:'Legend of the reef',desc:'Score 100 in one dive',prog:()=>[best,100]},
+ {id:'p5',name:'Snack attack',desc:'Catch 5 plankton in one dive',once:()=>runPlank>=5},
+ {id:'p100',name:'Plankton feast',desc:'Catch 100 plankton in total',prog:()=>[life.plankton,100]},
+ {id:'g50',name:'One more go\u2026',desc:'Play 50 dives',prog:()=>[life.games,50]},
+ {id:'g250',name:'Can\u2019t stop, won\u2019t stop',desc:'Play 250 dives',prog:()=>[life.games,250]},
+ {id:'d1',name:'Daily diver',desc:'Finish a daily dive',prog:()=>[streak.count>0?1:0,1]},
+ {id:'st3',name:'On a roll',desc:'Daily dive 3 days in a row',prog:()=>[curStreak(),3]},
+ {id:'st7',name:'Week of waves',desc:'Daily dive 7 days in a row',prog:()=>[curStreak(),7]},
+ {id:'all',name:'Full aquarium',desc:'Dive with all 5 creatures',prog:()=>[used.length,5]}
+];
+function achDone(a){if(achieved[a.id])return true;if(a.once)return !!a.once();const [v,m]=a.prog();return (+v||0)>=m;}
+function checkAch(){const fresh=[];for(const a of ACH){if(!achieved[a.id]&&achDone(a)){achieved[a.id]=Date.now();fresh.push(a);}}if(fresh.length)save('jdAch',achieved);return fresh;}
+function renderAw(){
+  const done=ACH.filter(a=>achieved[a.id]).length;
+  $('awCount').textContent=done+' of '+ACH.length+' unlocked';
+  $('awList').innerHTML=ACH.map(a=>{const ok=!!achieved[a.id];let bar='';
+    if(!ok&&a.prog){const [v,m]=a.prog();const pc=Math.max(0,Math.min(100,Math.round((+v||0)/m*100)));bar=`<div class="bar"><span style="width:${pc}%"></span></div><small>${Math.min(+v||0,m)} / ${m}</small>`;}
+    return `<div class="aw${ok?'':' lock'}"><i>${ok?'\u{1F3C6}':'\u{1F512}'}</i><div><b>${a.name}</b><small>${a.desc}</small>${bar}</div></div>`;}).join('');
+}
+function openAw(){renderAw();$('awModal').classList.remove('hide');$('closeAw').focus({preventScroll:true});}
+$('openAw1').addEventListener('click',openAw);$('openAw2').addEventListener('click',openAw);
+$('closeAw').addEventListener('click',()=>$('awModal').classList.add('hide'));
+checkAch();
 // ---------- share ----------
 const GAME_URL='https://stephendavis4040.github.io/jelly-drift/';
 let shareText='',shareFile=null;
@@ -533,10 +632,20 @@ $('openCr1').addEventListener('click',openCr);$('openCr2').addEventListener('cli
 $('closeCr').addEventListener('click',()=>{$('crModal').classList.add('hide');if(state==='over'){P.y=LH*0.45;P.vy=0;}});
 
 // ---------- scoreboard modal ----------
+function when(r){
+  const k=+r.k;if(!(k>1e12))return String(r.d||'').replace(/[<>&"']/g,'');
+  const d=new Date(k),now=new Date();
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const diff=Math.round((day(now)-day(d))/864e5);
+  const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  if(diff===0)return 'Today '+hm;
+  if(diff===1)return 'Yesterday '+hm;
+  return d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'});
+}
 function renderBoard(){
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
-  $('board').innerHTML=scores.length?`<table><thead><tr><th>#</th><th>Score</th><th>Creature</th><th>Date</th></tr></thead><tbody>${
-    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}${r.m==='d'?' \u00b7 daily':''}</td><td>${String(r.d).replace(/[<>&"']/g,'')}</td></tr>`).join('')}</tbody></table>`
+  $('board').innerHTML=scores.length?`<table><thead><tr><th>#</th><th>Score</th><th>Creature</th><th>When</th></tr></thead><tbody>${
+    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}${r.m==='d'?' \u00b7 daily':''}</td><td>${when(r)}</td></tr>`).join('')}</tbody></table>`
     :'<p class="empty">No dives yet. Play a round to set your first score.</p>';
   $('life').innerHTML=`<span>Dives: <b>${+life.games||0}</b></span><span>Plankton caught: <b>${+life.plankton||0}</b></span>`;
   $('confirm').classList.add('hide');
@@ -635,6 +744,11 @@ async function deleteAccount(){
 }
 $('delNo').addEventListener('click',()=>$('delBox').classList.add('hide'));
 $('delYes').addEventListener('click',deleteAccount);
+function statInc(f){
+  if(!db||!window.firebase)return;
+  try{const inc=firebase.firestore.FieldValue.increment,o={};for(const k in f)if(f[k]>0)o[k]=inc(f[k]);
+    if(Object.keys(o).length)db.doc('stats/'+dayKey()).set(o,{merge:true}).catch(()=>{});}catch(e){}
+}
 // ---- Firebase setup: paste your own config from the Firebase console here ----
 const firebaseConfig={
   apiKey:"AIzaSyC1PJdEBca7h_RJAlO7bNWoQz9cqq4EPok",
@@ -655,6 +769,7 @@ function fbInit(){
   if(!window.firebase||firebaseConfig.apiKey.indexOf('PASTE')===0){fFail=true;renderFriends();return;}
   try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}catch(e){fFail=true;db=null;renderFriends();return;}
   auth.getRedirectResult().catch(()=>{});
+  statInc({sessions:1});
   auth.onAuthStateChanged(u=>{
     authUser=u;myId=u?u.uid:null;fReady=false;players=[];remoteBest=null;myDoc=null;myReady=false;
     if(unsub){unsub();unsub=null;}
