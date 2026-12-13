@@ -37,6 +37,9 @@ canvas#c{display:block;width:100%;height:100%}
 #snd{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:12px;width:46px;height:46px;min-height:0;padding:0;border-radius:50%;background:rgba(4,26,46,.6);box-shadow:inset 0 0 0 2px rgba(127,246,255,.4);color:#fff;font-size:20px;z-index:6;line-height:46px}
 #hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:0;right:0;display:flex;justify-content:center;pointer-events:none;font-weight:700}
 #score{font-size:52px;line-height:1;text-shadow:0 0 18px rgba(127,246,255,.7),0 3px 0 #02101d}
+#chBox{margin:0 0 12px;padding:14px 16px;border-color:rgba(255,122,198,.6)}
+#chTitle{font-weight:700;color:var(--pink);font-size:20px;margin:0}
+#seasonTip{color:#ffe066;font-weight:700;font-size:15px}
 #chips{position:absolute;top:calc(env(safe-area-inset-top,0px) + 22px);right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;font-size:14px}
 .chip{background:rgba(4,26,46,.6);border:1px solid rgba(127,246,255,.35);border-radius:99px;padding:4px 10px}
 .card{position:absolute;inset:0;display:grid;place-items:center;padding:20px;pointer-events:none}
@@ -73,7 +76,7 @@ tr.me td{background:rgba(255,122,198,.15)}
 .lifetime{display:flex;justify-content:center;gap:18px;font-size:14px;opacity:.85;margin:12px 0 0}
 .empty{opacity:.7;padding:16px 0}
 .tabs{display:flex;gap:6px;background:rgba(127,246,255,.08);border-radius:99px;padding:4px;margin-bottom:12px}
-.tabs button{flex:1;min-height:40px;padding:6px 10px;font-size:16px;background:transparent;color:var(--ink);box-shadow:none}
+.tabs button{flex:1;min-height:40px;padding:6px 4px;font-size:14px;white-space:nowrap;background:transparent;color:var(--ink);box-shadow:none}
 .tabs button.on{background:var(--glow);color:#02101d}
 #nameForm{text-align:left;margin-bottom:10px;font-size:14px}
 .nrow{display:flex;gap:8px;margin-top:6px}
@@ -108,11 +111,14 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div class="card" id="start">
     <div class="panel">
       <h1>Jelly Drift</h1>
+      <div id="chBox" class="box hide"><p id="chTitle"></p><p class="tip" id="chSub"></p><div class="row" style="margin-top:8px"><button id="chGo">Accept challenge</button></div></div>
       <p>Pulse through the reef. How deep can you go?</p>
+      <p id="seasonTip" class="hide"></p>
       <p id="who"></p>
-      <p class="tip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
-      <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button></div>
+      <p class="tip" id="tapTip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
+      <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button><button id="weekly">Weekly cup</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
+      <p class="tip" id="weekTip"></p>
       <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Awards</button><button class="alt" id="openSc1">Scores</button></div>
     </div>
   </div>
@@ -127,9 +133,10 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div id="rankMsg"></div>
       <div id="achMsg"></div>
       <p class="tip" style="margin:6px 0 0">Tap anywhere outside this box to dive again</p>
-      <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Share score</button></div>
+      <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Challenge a friend</button></div>
       
       <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Awards</button><button class="alt" id="openSc2">Scores</button></div>
+      <button type="button" class="linkish hide" id="ownGame">Back to my own game</button>
     </div>
   </div>
 
@@ -152,7 +159,7 @@ tr.me td{background:rgba(255,122,198,.15)}
   </div>
   <div class="modal hide" id="shModal">
     <div class="box">
-      <h2>Share your score</h2>
+      <h2>Challenge a friend</h2>
       <img id="shImg" alt="Your Jelly Drift score card" width="1080" height="1080">
       <div class="socials" id="socials"></div>
       <div id="shMsg" class="tip" role="status"></div>
@@ -162,19 +169,25 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div class="modal hide" id="scModal">
     <div class="box">
       <h2>Scoreboard</h2>
-      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">World</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
+      <div class="tabs" role="tablist"><button role="tab" id="tabF" class="on" aria-selected="true">World</button><button role="tab" id="tabD" aria-selected="false">Today</button><button role="tab" id="tabW" aria-selected="false">Week</button><button role="tab" id="tabM" aria-selected="false">My runs</button></div>
       <div id="paneF">
         <div id="authRow"></div>
         <form id="nameForm" class="hide"><label for="nameIn">Your name on the leaderboard</label><div class="nrow"><input id="nameIn" maxlength="16" autocomplete="nickname" placeholder="e.g. Stephen"><button type="submit">Save</button></div></form>
         <p class="tip" id="fStatus">Loading the world leaderboard…</p>
         <div id="fBoard"></div>
         <p class="tip" id="meLine"></p>
-        <div id="delBox" class="hide"><p>Delete your account? This removes your name and scores from the world board and today’s board, and deletes your sign-in. It can’t be undone.</p><div class="row"><button class="alt" id="delNo">Keep it</button><button id="delYes" style="background:#ff7a8a;box-shadow:none">Delete</button></div></div>
+        <div id="delBox" class="hide"><p>Delete your account? This removes your name and scores from the world board, today’s board and this week’s cup, and deletes your sign-in. It can’t be undone.</p><div class="row"><button class="alt" id="delNo">Keep it</button><button id="delYes" style="background:#ff7a8a;box-shadow:none">Delete</button></div></div>
       </div>
       <div id="paneD" class="hide">
         <p class="tip" id="dStatus"></p>
         <div id="dBoard"></div>
         <p class="tip">Today’s daily dive. Everyone gets the same reef, and it changes at midnight.</p>
+      </div>
+      <div id="paneW" class="hide">
+        <p class="tip" id="wChamp" style="color:#ffe066;font-weight:700;opacity:1"></p>
+        <p class="tip" id="wStatus"></p>
+        <div id="wBoard"></div>
+        <p class="tip" id="wInfo">The weekly cup. One reef all week, Monday to Sunday. Your best run counts.</p>
       </div>
       <div id="paneM" class="hide">
         <div id="board"></div>
@@ -275,7 +288,14 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
   let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 let mode='endless',drng=Math.random,curDay=dayKey(),reefN=0,gentle=false,freeze=0,flash=0,bestMark=0;
 const BASE_PERKS={r:14,gap:0,grav:1,reach:0};let pk=BASE_PERKS;
-const rnd=()=>mode==='daily'?drng():Math.random();
+// Every run is seeded, so any run can be replayed exactly from a challenge link.
+let runSeed='',runPerks=1,runGentle=0,markLabel='BEST',pcre=cre,chal=null,curWeek='';
+const rnd=()=>drng();
+function weekKey(d){d=d||new Date();const u=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const dn=u.getUTCDay()||7;u.setUTCDate(u.getUTCDate()+4-dn);const y=u.getUTCFullYear();const w=Math.ceil(((u-Date.UTC(y,0,1))/864e5+1)/7);return y+'-W'+String(w).padStart(2,'0');}
+function prevWeekKey(){const d=new Date();d.setDate(d.getDate()-7);return weekKey(d);}
+function weekDaysLeft(){const d=new Date().getDay();return d===0?1:8-d;}
+let weekLocal=load('jdWeek',{wk:'',best:0});if(!weekLocal||weekLocal.wk!==weekKey())weekLocal={wk:weekKey(),best:0};
+curWeek=weekKey();
 let dailyLocal=load('jdDaily',{day:'',best:0});if(!dailyLocal||dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};
 let streak=load('jdStreak',{last:'',count:0});if(!streak||typeof streak.count!=='number')streak={last:'',count:0};
 function keyOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -283,12 +303,14 @@ function yesterKey(){const d=new Date();d.setDate(d.getDate()-1);return keyOf(d)
 function curStreak(){return (streak.last===dayKey()||streak.last===yesterKey())?streak.count:0;}
 function updDailyTip(){const k=dayKey();if(dailyLocal.day!==k)dailyLocal={day:k,best:0};const sk=curStreak();
   $('dailyTip').textContent='Today\u2019s reef: '+dailyTheme(k).name+' \u00b7 '+(dailyLocal.best?'Your best on today\u2019s reef: '+dailyLocal.best:'Same reef for everyone today. Beat your friends!')+(sk?' \u00b7 \u{1F525} '+sk+'-day streak'+(streak.last===k?'':' (dive today to keep it)'):'');}
+function updWeekTip(){const k=weekKey();if(weekLocal.wk!==k)weekLocal={wk:k,best:0};const dl=weekDaysLeft();
+  $('weekTip').textContent='Weekly cup: '+weekTheme(k).name+' \u00b7 '+(dl===1?'last day!':dl+' days left')+(weekLocal.best?' \u00b7 your best '+weekLocal.best:'');}
 function spawnReef(){
   // Every reef draws exactly ten random numbers and depends only on its own number,
   // so the Daily Dive layout is identical for every player whatever they do.
   const n=reefN++,R=[rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd(),rnd()];
   let gap=Math.max(126,156-n*1.0);
-  if(mode!=='daily'&&gentle&&n<5)gap=170;
+  if(gentle&&n<5)gap=170;
   gap+=pk.gap;
   const top=90+R[0]*(LH-260-gap);
   const moving=n>=12&&R[1]<.5;
@@ -299,12 +321,20 @@ function spawnReef(){
 }
 
 const modalOpen=()=>['crModal','scModal','shModal','awModal'].some(id=>!$(id).classList.contains('hide'));
+const SEED_RE=/^(\d{4}-\d{2}-\d{2}|week-\d{4}-W\d{2}|e-[a-z0-9]{4,12})$/;
+function seedTheme(r){if(/^\d{4}-/.test(r))return dailyTheme(r);if(r.indexOf('week-')===0)return weekTheme(r.slice(5));return endlessTheme();}
 function begin(m){
-  if(m==='endless'||m==='daily')mode=m;
-  if(mode==='daily'){curDay=dayKey();drng=seeded('jelly-drift-'+curDay);TH=dailyTheme(curDay);}else TH=THEMES[0];
-  pk=mode==='daily'?BASE_PERKS:cre;
-  gentle=mode!=='daily'&&(+life.games||0)<3;
-  bestMark=mode==='daily'?(dailyLocal.day===curDay?dailyLocal.best:0):best;
+  if(m==='endless'||m==='daily'||m==='week'||(m==='chal'&&chal))mode=m;
+  pcre=cre;runPerks=0;runGentle=0;markLabel='BEST';
+  if(mode==='daily'){curDay=dayKey();runSeed=curDay;TH=dailyTheme(curDay);}
+  else if(mode==='week'){curWeek=weekKey();runSeed='week-'+curWeek;TH=weekTheme(curWeek);}
+  else if(mode==='chal'){runSeed=chal.r;TH=seedTheme(chal.r);runPerks=chal.p;runGentle=chal.g;if(chal.p)pcre=CREATURES.find(c=>c.id===chal.k)||CREATURES[0];markLabel=chal.n||'Friend';}
+  else{runSeed='e-'+Math.floor(Math.random()*2**40).toString(36).padStart(8,'0');TH=endlessTheme();runPerks=1;runGentle=(+life.games||0)<3?1:0;}
+  drng=seeded('jelly-drift-'+runSeed);
+  pk=runPerks?pcre:BASE_PERKS;
+  gentle=!!runGentle;
+  bestMark=mode==='daily'?(dailyLocal.day===curDay?dailyLocal.best:0):mode==='week'?(weekLocal.wk===curWeek?weekLocal.best:0):mode==='chal'?chal.s:best;
+  $('ownGame').classList.toggle('hide',mode!=='chal');
   $('start').classList.add('hide');$('over').classList.add('hide');
   reset();state='play';$('score').classList.remove('hide');$('chips').classList.remove('hide');pulse();
 }
@@ -331,31 +361,39 @@ addEventListener('keydown',e=>{
 });
 $('play').addEventListener('click',()=>begin('endless'));
 $('daily').addEventListener('click',()=>begin('daily'));
+$('weekly').addEventListener('click',()=>begin('week'));
+$('chGo').addEventListener('click',()=>begin('chal'));
 $('again').addEventListener('click',()=>begin());
 
 function hitRect(cx,cy,r,x,y,w,h){const nx=Math.max(x,Math.min(cx,x+w)),ny=Math.max(y,Math.min(cy,y+h));return (cx-nx)**2+(cy-ny)**2<r*r;}
 function die(){
   state='over';shake=12;freeze=.12;flash=1;blip(120,.4,'sawtooth');try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}burst(P.x,P.y,'#ff7ac6',26);
-  const before=best;const nb=score>best;
+  const before=best;const nb=mode!=='chal'&&score>best;
   if(nb){best=score;save('jellyBest',best);}
   life.games++;life.plankton+=runPlank;save('jdLife',life);
-  if(!used.includes(cre.id)){used.push(cre.id);save('jdUsed',used);}
+  if(!used.includes(pcre.id)){used.push(pcre.id);save('jdUsed',used);}
   let streakUp=false;
   if(mode==='daily'){const k=curDay;if(streak.last!==k){streak.count=streak.last===yesterKey()?streak.count+1:1;streak.last=k;save('jdStreak',streak);streakUp=true;}}
   updDailyTip();
   const newAch=checkAch();
   statInc({runs:1,points:Math.min(score,1000),daily:mode==='daily'?1:0});
   lastRun=null;
-  if(score>0){const d=new Date(),rec={s:score,c:cre.id,m:mode==='daily'?'d':'e',d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
+  if(score>0){const d=new Date(),rec={s:score,c:pcre.id,m:{daily:'d',week:'w',chal:'c'}[mode]||'e',d:d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}),k:Date.now()};scores.push(rec);scores.sort((a,b)=>b.s-a.s||a.k-b.k);scores=scores.slice(0,10);save('jdScores',scores);if(scores.includes(rec))lastRun=rec;}
   let dnb=false;
   if(mode==='daily'){if(dailyLocal.day!==curDay)dailyLocal={day:curDay,best:0};if(score>dailyLocal.best){dailyLocal.best=score;dnb=true;save('jdDaily',dailyLocal);postDaily();}}
+  if(mode==='week'){if(weekLocal.wk!==curWeek)weekLocal={wk:curWeek,best:0};if(score>weekLocal.best){weekLocal.best=score;dnb=true;save('jdWeek',weekLocal);postWeek();}updWeekTip();}
   const fresh=CREATURES.filter(c=>c.need>before&&c.need<=best);
   if(nb)postBest(false);
   let rm='';
   if(mode==='daily'&&db&&dReady&&myName&&dailyLocal.best>0){const others=dPlayers.filter(p=>p.id!==myId);const myB=dailyLocal.best;
     rm=others.length?`You\u2019re #${others.filter(p=>p.best>myB).length+1} of ${others.length+1} on today\u2019s dive`:'You\u2019re first on today\u2019s dive. Tell your friends!';
     const ahead=others.filter(p=>p.best>myB).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` · ${ahead.best-myB+1} to beat ${ahead.name}`;}
-  else if(mode!=='daily'&&db&&fReady){
+  else if(mode==='week'&&db&&wReady&&myName&&weekLocal.best>0){const others=wPlayers.filter(p=>p.id!==myId);const myB=weekLocal.best;
+    rm=others.length?`You\u2019re #${others.filter(p=>p.best>myB).length+1} of ${others.length+1} in this week\u2019s cup`:'You\u2019re leading the weekly cup!';
+    const ahead=others.filter(p=>p.best>myB).sort((a,b)=>a.best-b.best)[0];if(ahead)rm+=` \u00b7 ${ahead.best-myB+1} to beat ${ahead.name}`;}
+  else if(mode==='chal'){const who=chal.n||'your friend',d=score-chal.s;
+    rm=d>0?`You beat ${who} by ${d}! \u{1F389} Send it back to them`:d===0?`Tied with ${who}! One more go?`:`${who} wins by ${-d}. Swim again?`;}
+  else if(mode==='endless'&&db&&fReady){
     if(!myName)rm='Add your name in Scores to join the world leaderboard.';
     else{const others=players.filter(p=>p.id!==myId);const r=others.filter(p=>p.best>best).length+1;
       if(others.length>=99&&r>100)rm='Outside the world top 100 for now. Keep diving!';
@@ -364,9 +402,10 @@ function die(){
   }
   setTimeout(()=>{
     $('fs').textContent=score;$('fb').textContent=best;
-    $('modeLine').textContent=mode==='daily'?TH.name+' \u00b7 today\u2019s best '+dailyLocal.best+(curStreak()?' \u00b7 \u{1F525} '+curStreak()+'-day streak'+(streakUp&&curStreak()>1?'!':''):''):'Endless dive';
+    $('modeLine').textContent=mode==='daily'?TH.name+' \u00b7 today\u2019s best '+dailyLocal.best+(curStreak()?' \u00b7 \u{1F525} '+curStreak()+'-day streak'+(streakUp&&curStreak()>1?'!':''):''):mode==='week'?'Weekly cup \u00b7 '+TH.name+' \u00b7 your best this week '+weekLocal.best:mode==='chal'?'Challenge from '+(chal.n||'a friend')+' \u00b7 their score '+chal.s:'Endless dive';
     $('achMsg').textContent=newAch.length?'\u{1F3C6} Achievement: '+newAch[0].name+(newAch.length>1?' (+'+(newAch.length-1)+' more)':''):'';
-    $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?'New best on today\u2019s reef!':'');
+    $('newbest').textContent=nb&&score>0?'New best depth!':(dnb?(mode==='week'?'New best in this week\u2019s cup!':'New best on today\u2019s reef!'):'');
+    $('share').textContent=mode==='chal'?'Send it back':'Challenge a friend';
     $('unlockMsg').textContent=fresh.length?'Unlocked: '+fresh.map(c=>c.name).join(', ')+'! Try them in Creatures.':'';
     $('rankMsg').textContent=rm;
     makeCard();
@@ -391,7 +430,9 @@ const ACH=[
  {id:'d1',name:'Daily diver',desc:'Finish a daily dive',prog:()=>[streak.count>0?1:0,1]},
  {id:'st3',name:'On a roll',desc:'Daily dive 3 days in a row',prog:()=>[curStreak(),3]},
  {id:'st7',name:'Week of waves',desc:'Daily dive 7 days in a row',prog:()=>[curStreak(),7]},
- {id:'all',name:'Full aquarium',desc:'Dive with all 5 creatures',prog:()=>[used.length,5]}
+ {id:'all',name:'Full aquarium',desc:'Dive with all 5 creatures',prog:()=>[used.length,5]},
+ {id:'w1',name:'Cup contender',desc:'Enter the weekly cup',prog:()=>[weekLocal.best>0?1:0,1]},
+ {id:'ch1',name:'Challenge accepted',desc:'Beat a friend\u2019s challenge link',once:()=>mode==='chal'&&!!chal&&state==='over'&&score>chal.s}
 ];
 function achDone(a){if(achieved[a.id])return true;if(a.once)return !!a.once();const [v,m]=a.prog();return (+v||0)>=m;}
 function checkAch(){const fresh=[];for(const a of ACH){if(!achieved[a.id]&&achDone(a)){achieved[a.id]=Date.now();fresh.push(a);}}if(fresh.length)save('jdAch',achieved);return fresh;}
@@ -408,13 +449,16 @@ $('closeAw').addEventListener('click',()=>$('awModal').classList.add('hide'));
 checkAch();
 // ---------- share ----------
 const GAME_URL='https://stephendavis4040.github.io/jelly-drift/';
-let shareText='',shareFile=null;
+let shareText='',shareFile=null,shareUrl=GAME_URL;
+function chalUrl(){const q=new URLSearchParams();q.set('r',runSeed);q.set('s',String(Math.min(score,500)));if(myName)q.set('n',myName);q.set('k',pcre.id);q.set('p',runPerks?'1':'0');if(runGentle)q.set('g','1');return GAME_URL+'?'+q.toString();}
 function makeCard(){
   const daily=mode==='daily',sc=score;
   const d=new Date(),dl=d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'});
-  shareText=daily
-    ?`I scored ${sc} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Same reef for everyone. Can you beat me?`
-    :`I dived ${sc} reef${sc===1?'':'s'} deep in Jelly Drift \u{1FABC} Bet you can’t beat that!`;
+  shareUrl=chalUrl();
+  shareText=mode==='chal'?(sc>chal.s?`I beat ${chal.n||'your'}${chal.n?'\u2019s':''} ${chal.s} with ${sc} in Jelly Drift \u{1FABC} Your move! Same reef:`:`I got ${sc} on this Jelly Drift reef \u{1FABC} Can you beat it? Same reef:`)
+    :daily?`I scored ${sc} on today’s Jelly Drift daily dive (${dl}) \u{1FABC} Beat me on the exact same reef:`
+    :mode==='week'?`I scored ${sc} in this week’s Jelly Drift cup \u{1FABC} Beat me on the exact same reef:`
+    :`I dived ${sc} reef${sc===1?'':'s'} deep in Jelly Drift \u{1FABC} Bet you can’t beat me on the exact same reef:`;
   shareFile=null;
   try{
     const c=document.createElement('canvas');c.width=1080;c.height=1080;const X=c.getContext('2d');
@@ -426,8 +470,8 @@ function makeCard(){
     X.fillStyle='#4a3f7a';X.fillRect(80,0,120,180);X.fillRect(880,0,120,140);
     X.textAlign='center';X.fillStyle='#7ff6ff';X.font='700 92px Fredoka, system-ui, sans-serif';
     X.shadowColor='rgba(127,246,255,.6)';X.shadowBlur=30;X.fillText('Jelly Drift',540,170);X.shadowBlur=0;
-    X.fillStyle='#eafcff';X.font='500 40px Fredoka, system-ui, sans-serif';X.fillText(daily?'Daily dive · '+dl:'Endless dive',540,235);
-    X.save();X.translate(540,420);X.scale(5,5);DRAW[cre.id](X,.3,1.2);X.restore();
+    X.fillStyle='#eafcff';X.font='500 40px Fredoka, system-ui, sans-serif';X.fillText(daily?'Daily dive · '+dl:mode==='week'?'Weekly cup':mode==='chal'?'Challenge':'Endless dive',540,235);
+    X.save();X.translate(540,420);X.scale(5,5);DRAW[pcre.id](X,.3,1.2);hat(X,pcre.id,seasonNow());X.restore();
     X.fillStyle='#ffffff';X.font='700 230px Fredoka, system-ui, sans-serif';X.shadowColor='rgba(0,0,0,.35)';X.shadowBlur=20;X.fillText(String(sc),540,800);X.shadowBlur=0;
     X.fillStyle='#ff9cc6';X.font='700 56px Fredoka, system-ui, sans-serif';X.fillText('Can you beat me?',540,880);
     X.fillStyle='#bfefff';X.font='500 34px Fredoka, system-ui, sans-serif';X.fillText(GAME_URL.replace('https://',''),540,960);
@@ -446,7 +490,7 @@ const ICON={
 };
 let shImgUrl='';
 function openShare(){
-  const t=encodeURIComponent(shareText),u=encodeURIComponent(GAME_URL),tu=encodeURIComponent(shareText+' '+GAME_URL);
+  const t=encodeURIComponent(shareText),u=encodeURIComponent(shareUrl),tu=encodeURIComponent(shareText+' '+shareUrl);
   const links=[
     ['Facebook','#1877f2',ICON.fb,'https://www.facebook.com/sharer/sharer.php?u='+u],
     ['WhatsApp','#1fa855',ICON.wa,'https://wa.me/?text='+tu],
@@ -459,14 +503,14 @@ function openShare(){
   h+=`<button type="button" id="shCopy" style="background:#2a6f8a">${ICON.cp}Copy message</button>`;
   if(navigator.share)h+=`<button type="button" id="shMore" style="background:#3c4f8a">${ICON.more}More apps</button>`;
   $('socials').innerHTML=h;
-  $('shMsg').textContent='Facebook only shares the link, so add your score in the post. For Instagram or TikTok, save the picture and post it from the app.';
+  $('shMsg').textContent='Your link opens this exact reef, so friends race your score. Facebook only shares the link, so add your score in the post.';
   if(shImgUrl){URL.revokeObjectURL(shImgUrl);shImgUrl='';}
   if(shareFile){shImgUrl=URL.createObjectURL(shareFile);$('shImg').src=shImgUrl;$('shImg').classList.remove('hide');}else $('shImg').classList.add('hide');
   $('shSave').onclick=()=>{if(!shareFile){$('shMsg').textContent='The picture isn’t ready yet, try again in a second.';return;}
     const a=document.createElement('a');a.href=shImgUrl;a.download='jelly-drift-score.png';document.body.append(a);a.click();a.remove();
     $('shMsg').textContent='Saved! On a phone you can also press and hold the picture to save it.';};
-  $('shCopy').onclick=async()=>{const full=shareText+' '+GAME_URL;try{await navigator.clipboard.writeText(full);$('shMsg').textContent='Copied! Paste it anywhere.';}catch(e){$('shMsg').textContent=full;}};
-  if($('shMore'))$('shMore').onclick=async()=>{try{const d={text:shareText,url:GAME_URL};if(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]}))d.files=[shareFile];await navigator.share(d);}catch(e){}};
+  $('shCopy').onclick=async()=>{const full=shareText+' '+shareUrl;try{await navigator.clipboard.writeText(full);$('shMsg').textContent='Copied! Paste it anywhere.';}catch(e){$('shMsg').textContent=full;}};
+  if($('shMore'))$('shMore').onclick=async()=>{try{const d={text:shareText,url:shareUrl};if(shareFile&&navigator.canShare&&navigator.canShare({files:[shareFile]}))d.files=[shareFile];await navigator.share(d);}catch(e){}};
   $('shModal').classList.remove('hide');$('closeSh').focus({preventScroll:true});
 }
 $('closeSh').addEventListener('click',()=>$('shModal').classList.add('hide'));
@@ -487,7 +531,7 @@ function update(dt){
       if(P.x+pk.r>r.x&&P.x-pk.r<r.x+r.w)r.minClear=Math.min(r.minClear,P.y-r.top-(pk.r-2),r.top+r.gap-P.y-(pk.r-2));
       if(!r.scored&&r.x+r.w<P.x){r.scored=true;score++;blip(660*Math.pow(2,Math.min(score,24)/12),.08,'square');
         if(r.minClear<6){blip(1320,.18,'triangle');burst(P.x,P.y,'#ffffff',10);toast='Close!';toastT=.8;try{navigator.vibrate&&navigator.vibrate(10);}catch(e){}}
-        if(bestMark>0&&score===bestMark+1){toast='New best!';toastT=1.2;blip(990,.25,'triangle');}
+        if(bestMark>0&&score===bestMark+1){toast=mode==='chal'?'You beat '+markLabel+'!':'New best!';toastT=1.2;blip(990,.25,'triangle');}
         updHud();}
       if(state==='play'&&(hitRect(P.x,P.y,pk.r-2,r.x,0,r.w,r.top)||hitRect(P.x,P.y,pk.r-2,r.x,r.top+r.gap,r.w,LH)))die();
     }
@@ -521,7 +565,34 @@ const THEMES=[
  {name:'Sunken Ruins',top:[45,35,40],bot:[200,40,14],ray:'#fff3c8',rayA:.1,mote:'rgba(255,245,210,.5)',weed:'rgba(80,110,70,.55)',wh:1,rock:['#6b6252','#9a8f78','#5a5244','#b8ad94'],coral:['#3d8f6a','#5fc495','#2f7355','#a2efc8'],floor:['#4d4a3f','#66614f'],plank:'200,255,255',scene:'ruins'}
 ];
 function dailyTheme(k){const r=seeded('theme-'+(k||dayKey()));r();return THEMES[1+Math.floor(r()*(THEMES.length-1))%(THEMES.length-1)];}
-let TH=THEMES[0];
+function weekTheme(wk){const r=seeded('wtheme-'+wk);r();r();return THEMES[1+Math.floor(r()*(THEMES.length-1))%(THEMES.length-1)];}
+// ---------- seasonal reefs (the normal game changes with the calendar) ----------
+const SEASONS={
+ xmas:{name:'Festive Reef',emoji:'\u{1F384}',until:'6 Jan',line:'Snow, festive coral and Santa hats for everyone',
+  theme:{name:'Festive Reef',top:[212,60,22],bot:[224,70,8],ray:'#ffffff',rayA:.08,mote:'rgba(255,255,255,.75)',weed:'rgba(30,110,80,.55)',wh:1,rock:['#1f5a46','#2e7d5f','#184838','#eef8ff'],coral:['#b3202e','#e8383f','#8f1823','#ffffff'],floor:['#cfe3ef','#e9f5fb'],plank:'255,224,102',scene:'snow',lights:true}},
+ spooky:{name:'Spooky Reef',emoji:'\u{1F383}',until:'1 Nov',line:'Ghosts, pumpkin coral and witch hats',
+  theme:{name:'Spooky Reef',top:[270,45,14],bot:[280,50,5],ray:'#ffb35c',rayA:.05,mote:'rgba(255,180,90,.5)',weed:'rgba(60,30,70,.6)',wh:1.2,rock:['#231a2e','#3a2b4a','#1a1322','#4c3a5e'],coral:['#c2561a','#ff8a2b','#9a4214','#ffb36b'],floor:['#160f1c','#24192c'],plank:'170,255,120',scene:'spooky'}},
+ love:{name:'Love Lagoon',emoji:'\u{1F498}',until:'14 Feb',line:'Hearts everywhere for Valentine\u2019s week',
+  theme:{name:'Love Lagoon',top:[330,55,30],bot:[300,50,10],ray:'#ffd6ea',rayA:.1,mote:'rgba(255,200,230,.55)',weed:'rgba(150,40,90,.5)',wh:1,rock:['#5a2348','#7d3466','#481c3a','#a04a85'],coral:['#d6336c','#ff6b9a','#b02656','#ffb3cc'],floor:['#4a1d3a','#63284f'],plank:'255,255,200',scene:'hearts'}},
+ summer:{name:'Summer Shallows',emoji:'\u2600\uFE0F',until:'31 Aug',line:'Sunshine, sandy rocks and straw hats',
+  theme:{name:'Summer Shallows',top:[188,70,44],bot:[200,80,16],ray:'#fff6c8',rayA:.16,mote:'rgba(255,255,230,.55)',weed:'rgba(30,140,120,.5)',wh:1,rock:['#b08a55','#d9b57a','#9a7645','#f2dcaa'],coral:['#ff7a3d','#ffa25c','#e0602a','#ffd08f'],floor:['#d8bb80','#e9d3a0'],plank:'255,120,180',scene:'sun'}}
+};
+function seasonNow(d){d=d||new Date();const md=(d.getMonth()+1)*100+d.getDate();
+  if(md>=1201||md<=106)return 'xmas';if(md>=1018&&md<=1101)return 'spooky';if(md>=207&&md<=214)return 'love';if(md>=621&&md<=831)return 'summer';return '';}
+function endlessTheme(){const se=SEASONS[seasonNow()];return se?se.theme:THEMES[0];}
+function updSeasonTip(){const se=SEASONS[seasonNow()],el=$('seasonTip');if(!se){el.classList.add('hide');return;}
+  el.textContent=se.emoji+' '+se.name+' until '+se.until+'!';el.title=se.line;el.classList.remove('hide');}
+const HAT_AT={jelly:[0,-17,-.15],puffer:[-1,-15,-.2],seahorse:[2,-18,-.25],octo:[0,-20,-.15],angler:[-4,-14,-.2]};
+function heart(X,x,y,z,c){X.fillStyle=c;X.beginPath();X.moveTo(x,y+z*.9);X.bezierCurveTo(x-z*1.6,y-z*.2,x-z*.6,y-z*1.4,x,y-z*.4);X.bezierCurveTo(x+z*.6,y-z*1.4,x+z*1.6,y-z*.2,x,y+z*.9);X.fill();}
+function hat(X,cid,se){const a=HAT_AT[cid];if(!se||!a)return;X.save();X.translate(a[0],a[1]);X.rotate(a[2]);
+  if(se==='xmas'){X.fillStyle='#e8383f';X.beginPath();X.moveTo(-10,0);X.quadraticCurveTo(-3,-21,13,-17);X.lineTo(10,0);X.closePath();X.fill();
+    X.fillStyle='#ffffff';rr(X,-12,-3,24,6,3);X.fill();X.beginPath();X.arc(13,-17,3.6,0,7);X.fill();}
+  else if(se==='spooky'){X.fillStyle='#2a1838';X.beginPath();X.ellipse(0,0,15,3.5,0,0,7);X.fill();X.beginPath();X.moveTo(-8,-1);X.quadraticCurveTo(0,-12,5,-23);X.lineTo(8,-1);X.closePath();X.fill();X.fillStyle='#ff8a2b';X.fillRect(-7,-5,15,3);}
+  else if(se==='love'){X.strokeStyle='#ff6b9a';X.lineWidth=1.5;X.lineCap='round';X.beginPath();X.moveTo(-4,0);X.lineTo(-6,-9);X.moveTo(4,0);X.lineTo(6,-9);X.stroke();heart(X,-6,-11,4,'#ff4f8b');heart(X,6,-11,4,'#ff4f8b');}
+  else if(se==='summer'){X.fillStyle='#f5d27a';X.beginPath();X.ellipse(0,0,16,4,0,0,7);X.fill();X.beginPath();X.ellipse(0,-3,9,7,0,Math.PI,0);X.fill();X.fillStyle='#ff6b4a';X.fillRect(-9,-4,18,3);}
+  X.restore();}
+const flakes=Array.from({length:70},(_,i)=>({x:Math.random(),y:Math.random(),s:.4+Math.random()*.8,r:1+Math.random()*2.2,p:Math.random()*6}));
+let TH=endlessTheme();
 function scenery(){
   const sc=TH.scene;if(sc==='none')return;
   const off=t*(state==='play'?speed*.12:4),span=LW+240,X=x=>((x-off)%span+span)%span-120;
@@ -542,6 +613,14 @@ function scenery(){
     ctx.beginPath();ctx.moveTo(-120,0);ctx.lineTo(110,-10);ctx.lineTo(90,-55);ctx.lineTo(-100,-48);ctx.closePath();ctx.fill();
     ctx.fillRect(-20,-180,8,130);ctx.fillRect(40,-140,6,90);ctx.fillRect(-55,-150,70,5);
     ctx.fillStyle='rgba(150,220,220,.15)';for(let k=0;k<4;k++){ctx.beginPath();ctx.arc(-70+k*40,-30,6,0,7);ctx.fill();}ctx.restore();}
+  if(sc==='snow'){ctx.fillStyle='rgba(255,255,255,.85)';
+    for(const f of flakes){const y=((f.y*LH+t*f.s*38)%LH+LH)%LH,x=((f.x*LW+Math.sin(t*.8+f.p)*14-off*.3)%LW+LW)%LW;ctx.beginPath();ctx.arc(x,y,f.r,0,7);ctx.fill();}}
+  if(sc==='spooky'){ctx.save();ctx.translate(LW-70,80);glow(ctx,'rgba(255,230,170,.35)',70);ctx.fillStyle='rgba(255,240,200,.8)';ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.fill();ctx.restore();
+    for(let i=0;i<3;i++){const x=X(i*(span/3)+50),y=150+i*90+Math.sin(t*1.3+i*2)*16;ctx.fillStyle='rgba(230,235,255,.22)';ctx.beginPath();ctx.arc(x,y,18,Math.PI,0);ctx.lineTo(x+18,y+22);
+      for(let k=0;k<4;k++)ctx.lineTo(x+18-(k+.5)*9,y+22+(k%2?-6:0)+Math.sin(t*4+k)*2);ctx.lineTo(x-18,y+22);ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(20,10,30,.5)';ctx.beginPath();ctx.arc(x-6,y-2,3,0,7);ctx.arc(x+6,y-2,3,0,7);ctx.fill();}}
+  if(sc==='hearts'){for(let i=0;i<14;i++){const p=((t*.06+i/14)%1),x=X((i*83)%span)+Math.sin(t+i)*10,y=LH-p*(LH+40);heart(ctx,x,y,5+(i%3)*2,`rgba(255,${120+(i%3)*40},${180+(i%2)*40},${.35*(1-p*.5)})`);}}
+  if(sc==='sun'){ctx.save();ctx.translate(LW-60,40);glow(ctx,'rgba(255,250,200,.55)',110);ctx.fillStyle='rgba(255,250,215,.9)';ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.fill();ctx.restore();}
   if(sc==='ruins'){ctx.fillStyle='rgba(130,120,95,.3)';
     for(let i=0;i<5;i++){const x=X(i*(span/5)+40),h=90+((i*61)%140);ctx.fillRect(x-14,LH-30-h,28,h);ctx.fillRect(x-20,LH-30-h-10,40,10);
       if(i%2)ctx.fillRect(x+30,LH-46,40,16);}}
@@ -560,9 +639,10 @@ function drawReef(r){
   ctx.fillStyle=CO[3];rr(ctx,x-6,by,w+12,22,10);ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.25)';
   for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(x+10+((i*37+r.seed*50)%(w-16)),by+40+i*38,4+((i+r.seed*9)%3),0,7);ctx.fill();}
-  if(bestMark>0&&r.n===bestMark){ctx.save();ctx.strokeStyle='rgba(255,224,102,.9)';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.shadowColor='#ffe066';ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(x+w/2,r.top);ctx.lineTo(x+w/2,by);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#ffe066';ctx.font='700 12px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.fillText('BEST',x+w/2,r.top+16);ctx.restore();}
-  ctx.strokeStyle=CO[1];ctx.lineWidth=5;ctx.lineCap='round';
-  for(let i=0;i<3;i++){const bx=x+8+i*24;ctx.beginPath();ctx.moveTo(bx,by+2);ctx.lineTo(bx+(i-1)*4,by-8-((r.seed*10+i*3)%6));ctx.stroke();}
+  if(bestMark>0&&r.n===bestMark){ctx.save();ctx.strokeStyle=mode==='chal'?'rgba(255,122,198,.95)':'rgba(255,224,102,.9)';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.shadowColor='#ffe066';ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(x+w/2,r.top);ctx.lineTo(x+w/2,by);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=mode==='chal'?'#ff7ac6':'#ffe066';ctx.font='700 12px Fredoka, system-ui, sans-serif';ctx.textAlign='center';ctx.fillText(mode==='chal'?markLabel.toUpperCase():'BEST',x+w/2,r.top+16);ctx.restore();}
+  if(TH.lights){const L=['#ff4d5a','#ffe066','#5dff9a','#7ff6ff'];for(let i=0;i<4;i++){const on=.55+.45*Math.sin(t*5+i*1.7+r.seed*9);ctx.fillStyle=L[(i+r.n)%4];ctx.globalAlpha=on;ctx.beginPath();ctx.arc(x+8+i*16,by+16,3,0,7);ctx.fill();ctx.beginPath();ctx.arc(x+8+i*16,r.top-11,2.6,0,7);ctx.fill();}ctx.globalAlpha=1;}
+  else{ctx.strokeStyle=CO[1];ctx.lineWidth=5;ctx.lineCap='round';
+  for(let i=0;i<3;i++){const bx=x+8+i*24;ctx.beginPath();ctx.moveTo(bx,by+2);ctx.lineTo(bx+(i-1)*4,by-8-((r.seed*10+i*3)%6));ctx.stroke();}}
 }
 function glow(X,c,rad){const g=X.createRadialGradient(0,0,4,0,0,rad);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=g;X.beginPath();X.arc(0,0,rad,0,7);X.fill();}
 function eyes(X,dx,y,r){X.fillStyle='#062236';X.beginPath();X.arc(-dx,y,r,0,7);X.arc(dx,y,r,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(-dx+r*.35,y-r*.4,r*.4,0,7);X.arc(dx+r*.35,y-r*.4,r*.4,0,7);X.fill();}
@@ -640,7 +720,7 @@ const DRAW={
 function drawPlayer(){
   const tilt=Math.max(-.35,Math.min(.5,P.vy/900));
   ctx.save();ctx.translate(P.x,P.y);ctx.rotate(tilt*.4);
-  DRAW[cre.id](ctx,P.squish,t);
+  const pc=state==='ready'?cre:pcre;DRAW[pc.id](ctx,P.squish,t);hat(ctx,pc.id,seasonNow());
   ctx.restore();
 }
 
@@ -676,7 +756,7 @@ function draw(){
   if(state==='play'&&toastT>0){ctx.save();ctx.globalAlpha=Math.min(1,toastT/.3);ctx.textAlign='center';ctx.font='700 22px Fredoka, system-ui, sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(2,16,29,.7)';const ty=P.y-40-(1-Math.min(1,toastT))*14;ctx.strokeText(toast,P.x,ty);ctx.fillStyle=toast==='Close!'?'#ffffff':'#ffe066';ctx.fillText(toast,P.x,ty);ctx.restore();}
   if(state==='play'&&gentle&&t<2.6&&score===0){const a=Math.min(1,(2.6-t)/.5),bob=Math.sin(t*8)*6;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';ctx.font='700 24px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText('Tap to swim up',LW/2,LH*0.62);ctx.fillStyle='#ffffff';ctx.fillText('Tap to swim up',LW/2,LH*0.62);ctx.font='36px system-ui, sans-serif';ctx.fillText('\u{1F446}',LW/2,LH*0.62+48+bob);ctx.restore();}
   if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash*.5})`;ctx.fillRect(-60,-60,LW+120,LH+120);}
-  if(mode==='daily'&&state==='play'&&t<2.4){ctx.save();ctx.globalAlpha=Math.min(1,(2.4-t)/0.5);ctx.textAlign='center';ctx.font='700 15px Fredoka, system-ui, sans-serif';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText('TODAY\u2019S REEF',LW/2,LH*0.3-26);ctx.font='700 30px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText(TH.name,LW/2,LH*0.3+6);ctx.fillStyle='#ffffff';ctx.fillText(TH.name,LW/2,LH*0.3+6);ctx.restore();}
+  if(mode!=='endless'&&state==='play'&&t<2.4){ctx.save();ctx.globalAlpha=Math.min(1,(2.4-t)/0.5);ctx.textAlign='center';ctx.font='700 15px Fredoka, system-ui, sans-serif';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText(mode==='week'?'WEEKLY CUP':mode==='chal'?'BEAT '+markLabel.toUpperCase()+'\u2019S '+chal.s:'TODAY\u2019S REEF',LW/2,LH*0.3-26);ctx.font='700 30px Fredoka, system-ui, sans-serif';ctx.lineWidth=5;ctx.strokeStyle='rgba(2,16,29,.7)';ctx.strokeText(TH.name,LW/2,LH*0.3+6);ctx.fillStyle='#ffffff';ctx.fillText(TH.name,LW/2,LH*0.3+6);ctx.restore();}
   for(const p of parts){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();}
   ctx.globalAlpha=1;
 }
@@ -690,7 +770,7 @@ function renderGrid(){
 }
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.cr');if(!b)return;const c=CREATURES.find(x=>x.id===b.dataset.id);if(!c||!isOpen(c))return;cre=c;save('jdCreature',c.id);blip(600,.1,'sine');renderGrid();updWho();updHud();});
 function drawPreviews(){
-  previews.forEach((pc,i)=>{const X=pc.getContext('2d');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,168,168);X.setTransform(2.4,0,0,2.4,84,88);DRAW[CREATURES[i].id](X,Math.max(0,Math.sin(t*4))*.4,t);});
+  previews.forEach((pc,i)=>{const X=pc.getContext('2d');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,168,168);X.setTransform(2.4,0,0,2.4,84,88);DRAW[CREATURES[i].id](X,Math.max(0,Math.sin(t*4))*.4,t);hat(X,CREATURES[i].id,seasonNow());});
 }
 function openCr(){renderGrid();$('crModal').classList.remove('hide');$('closeCr').focus({preventScroll:true});}
 $('openCr1').addEventListener('click',openCr);$('openCr2').addEventListener('click',openCr);
@@ -710,7 +790,7 @@ function when(r){
 function renderBoard(){
   const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
   $('board').innerHTML=scores.length?`<table><thead><tr><th>#</th><th>Score</th><th>Creature</th><th>When</th></tr></thead><tbody>${
-    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}${r.m==='d'?' \u00b7 daily':''}</td><td>${when(r)}</td></tr>`).join('')}</tbody></table>`
+    scores.map((r,i)=>`<tr class="${lastRun&&r.k===lastRun.k?'me':''}"><td>${i+1}</td><td>${+r.s}</td><td>${nm(r.c)}${r.m==='d'?' \u00b7 daily':r.m==='w'?' \u00b7 weekly':r.m==='c'?' \u00b7 challenge':''}</td><td>${when(r)}</td></tr>`).join('')}</tbody></table>`
     :'<p class="empty">No dives yet. Play a round to set your first score.</p>';
   $('life').innerHTML=`<span>Dives: <b>${+life.games||0}</b></span><span>Plankton caught: <b>${+life.plankton||0}</b></span>`;
   $('confirm').classList.add('hide');
@@ -742,7 +822,7 @@ function renderFriends(){
   const so=document.createElement('button');so.type='button';so.className='linkish';so.textContent='Sign out';so.onclick=()=>auth.signOut();ml.append(document.createElement('br'),so);
   const del=document.createElement('button');del.type='button';del.className='linkish';del.textContent='Delete my account';del.onclick=()=>{$('delBox').classList.remove('hide');};ml.append(' \u00b7 ',del);
 }
-$('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);postDaily();renderFriends();});
+$('nameForm').addEventListener('submit',e=>{e.preventDefault();const v=$('nameIn').value.trim().replace(/\s+/g,' ').slice(0,16);if(!v)return;myName=v;save('jdName',v);editingName=false;postBest(true);postDaily();postWeek();renderFriends();});
 function postBest(force){
   if(!db||!myId||!myName||posting)return;
   if(!myReady)return;
@@ -789,13 +869,53 @@ function renderDaily(){
   bd.innerHTML=dPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
     dPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
 }
+let wPlayers=[],wReady=false,wUnsub=null,wWeek='',wPosting=false,wMine=null,wMineReady=false,wMineSub=null;
+function postWeek(){
+  if(!db||!myId||!myName||wPosting||!wMineReady||wWeek!==weekLocal.wk||weekLocal.best<=0)return;
+  const mb=wMine?Math.max(0,Math.floor(+wMine.best||0)):0;
+  if(wMine&&mb>=weekLocal.best&&wMine.name===myName)return;
+  wPosting=true;
+  db.doc('weekly/'+wWeek+'/scores/'+myId).set({name:myName,best:Math.min(Math.max(weekLocal.best,mb),500),creature:cre.id,cc:CC,at:Date.now(),ts:firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(()=>{setTimeout(()=>postWeek(),21000);})
+    .finally(()=>{wPosting=false;});
+}
+function subWeek(){
+  const k=weekKey();
+  if(!db||!authUser){if(wUnsub){wUnsub();wUnsub=null;}if(wMineSub){wMineSub();wMineSub=null;}wPlayers=[];wReady=false;wWeek='';wMine=null;wMineReady=false;return;}
+  if(wUnsub&&wWeek===k)return;
+  if(wUnsub){wUnsub();wUnsub=null;}
+  if(wMineSub){wMineSub();wMineSub=null;}
+  wWeek=k;wReady=false;wPlayers=[];wMine=null;wMineReady=false;
+  wMineSub=db.doc('weekly/'+k+'/scores/'+myId).onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;wMine=s.exists?s.data():null;wMineReady=true;postWeek();},()=>{});
+  wUnsub=db.collection('weekly/'+k+'/scores').orderBy('best','desc').limit(100).onSnapshot(snap=>{
+    wPlayers=snap.docs.map(toPlayer).filter(p=>p.best>0).sort((a,b)=>b.best-a.best);
+    if(!snap.metadata.fromCache){wReady=true;}
+    renderWeek();
+  },err=>{$('wStatus').textContent='Couldn\u2019t load this week\u2019s cup ('+(err&&err.code||'error')+').';});
+  db.collection('weekly/'+prevWeekKey()+'/scores').orderBy('best','desc').limit(1).get().then(q=>{
+    const c=q.docs.map(toPlayer).filter(p=>p.best>0)[0];
+    $('wChamp').textContent=c?'\u{1F3C6} Last week\u2019s champion: '+flag(c.cc)+c.name+' with '+c.best:'';
+  }).catch(()=>{});
+}
+function renderWeek(){
+  const st=$('wStatus'),bd=$('wBoard'),dl=weekDaysLeft();
+  $('wInfo').textContent='The weekly cup: '+weekTheme(weekKey()).name+', the same reef for everyone from Monday to Sunday. Your best run counts. '+(dl===1?'Ends tonight!':dl+' days left.');
+  if(!db){st.textContent='The leaderboard isn\u2019t set up yet.';bd.innerHTML='';return;}
+  if(!authUser){st.textContent='Sign in on the World tab to see this week\u2019s cup.';bd.innerHTML='';return;}
+  if(!wReady){st.textContent='Loading this week\u2019s cup\u2026';return;}
+  const nm=id=>(CREATURES.find(c=>c.id===id)||CREATURES[0]).name;
+  st.textContent=wPlayers.length?'This week\u2019s leaders':'No one has entered this week\u2019s cup yet. Be the first!';
+  bd.innerHTML=wPlayers.length?`<table><thead><tr><th>#</th><th>Best</th><th>Player</th><th>Creature</th></tr></thead><tbody>${
+    wPlayers.map((p,i)=>`<tr class="${p.id===myId?'me':''}"><td>${i+1}</td><td>${p.best}</td><td>${esc(flag(p.cc)+p.name)}</td><td>${esc(nm(p.creature))}</td></tr>`).join('')}</tbody></table>`:'';
+}
 async function deleteAccount(){
   const st=$('fStatus');if(!authUser)return;
   st.textContent='Deleting\u2026';
   try{
-    if(mySub){mySub();mySub=null;}if(dMineSub){dMineSub();dMineSub=null;}
+    if(mySub){mySub();mySub=null;}if(dMineSub){dMineSub();dMineSub=null;}if(wMineSub){wMineSub();wMineSub=null;}
     await db.doc('players/'+myId).delete();
     await db.doc('daily/'+dayKey()+'/scores/'+myId).delete();
+    await db.doc('weekly/'+weekKey()+'/scores/'+myId).delete();
   }catch(e){}
   try{await authUser.delete();}
   catch(e){
@@ -855,23 +975,41 @@ function fbInit(){
         renderFriends();
       },err=>{clearTimeout(timer);$('fStatus').textContent='Couldn\u2019t load the leaderboard ('+(err&&err.code||'error')+').';});
     }
-    subDaily();renderDaily();
+    subDaily();renderDaily();subWeek();renderWeek();
     renderFriends();
   });
 }
-function setTab(n){for(const k of ['F','D','M']){const on=k===n;$('tab'+k).classList.toggle('on',on);$('tab'+k).setAttribute('aria-selected',on);$('pane'+k).classList.toggle('hide',!on);}}
-for(const k of ['F','D','M'])$('tab'+k).addEventListener('click',()=>setTab(k));
-function openSc(){subDaily();renderBoard();renderFriends();renderDaily();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
+function setTab(n){for(const k of ['F','D','W','M']){const on=k===n;$('tab'+k).classList.toggle('on',on);$('tab'+k).setAttribute('aria-selected',on);$('pane'+k).classList.toggle('hide',!on);}}
+for(const k of ['F','D','W','M'])$('tab'+k).addEventListener('click',()=>setTab(k));
+function openSc(){subDaily();subWeek();renderBoard();renderFriends();renderDaily();renderWeek();$('scModal').classList.remove('hide');$('closeSc').focus({preventScroll:true});}
 $('openSc1').addEventListener('click',openSc);$('openSc2').addEventListener('click',openSc);
 $('closeSc').addEventListener('click',()=>$('scModal').classList.add('hide'));
 $('clearSc').addEventListener('click',()=>$('confirm').classList.remove('hide'));
 $('noClr').addEventListener('click',()=>$('confirm').classList.add('hide'));
 $('yesClr').addEventListener('click',()=>{scores=[];lastRun=null;save('jdScores',scores);renderBoard();});
 
-updWho();updDailyTip();
+// ---------- challenge links ----------
+function readChal(){try{const q=new URLSearchParams(location.search),r=q.get('r')||'';if(!SEED_RE.test(r))return null;
+  const k=q.get('k'),n=(q.get('n')||'').replace(/[^\p{L}\p{N} .'_-]/gu,'').replace(/\s+/g,' ').trim().slice(0,16);
+  return {r,s:Math.max(0,Math.min(500,parseInt(q.get('s'),10)||0)),n,k:CREATURES.some(c=>c.id===k)?k:'jelly',p:q.get('p')==='1'?1:0,g:q.get('g')==='1'?1:0};}catch(e){return null;}}
+function showChal(){
+  if(!chal){$('chBox').classList.add('hide');return;}
+  const who=chal.n||'A friend',cn=(CREATURES.find(c=>c.id===chal.k)||CREATURES[0]).name;
+  $('chTitle').textContent=who+' challenges you! \u{1FABC}';
+  let sub='Beat '+chal.s+' on '+(chal.n?'their':'the')+' exact reef';
+  if(/^\d{4}-/.test(chal.r))sub+=' (the daily dive from '+new Date(chal.r+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})+')';
+  else if(chal.r.indexOf('week-')===0)sub+=' (a weekly cup reef)';
+  else if(chal.p)sub+=', swimming as '+cn;
+  $('chSub').textContent=sub+'.';$('chBox').classList.remove('hide');$('tapTip').classList.add('hide');
+}
+chal=readChal();
+if(chal){try{history.replaceState(null,'',location.pathname);}catch(e){}}
+showChal();
+$('ownGame').addEventListener('click',()=>goHome());
+updWho();updDailyTip();updWeekTip();updSeasonTip();
 fbInit();
 // Android back: close a pop-up first, then go to the start screen, and only then leave the app.
-function goHome(){state='ready';TH=THEMES[0];reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();}
+function goHome(){state='ready';mode='endless';TH=endlessTheme();reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();updWeekTip();showChal();}
 try{history.pushState({jd:1},'');}catch(e){}
 addEventListener('popstate',()=>{
   const open=['crModal','scModal','shModal','awModal'].filter(id=>!$(id).classList.contains('hide'));
