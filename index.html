@@ -113,7 +113,17 @@ tr.me td{background:rgba(255,122,198,.15)}
   <div id="hud"><div id="score" class="hide">0</div></div>
   <div id="chips" class="hide"><div class="chip" id="plk">✦ 0 plankton</div></div>
 
-  <div class="card" id="start">
+  <div class="card hide" id="signin">
+    <div class="panel box">
+      <h2>Jelly Drift: Daily Reef</h2>
+      <p>Sign in to put your scores on the world leaderboard, enter the weekly cup and play against friends.</p>
+      <div class="row"><button id="siGo" type="button">Sign in with Google</button></div>
+      <div class="row" style="margin-top:10px"><button class="alt" id="siSkip" type="button">Play without signing in</button></div>
+      <p class="tip" id="siMsg" style="margin-top:12px">You can sign in later from Scores.</p>
+    </div>
+  </div>
+
+  <div class="card hide" id="start">
     <div class="panel">
       <h1>Jelly Drift: Daily Reef</h1>
       <div id="chBox" class="box hide"><p id="chTitle"></p><p class="tip" id="chSub"></p><div class="row" style="margin-top:8px"><button id="chGo">Accept challenge</button></div></div>
@@ -381,6 +391,7 @@ function pulse(){
 }
 function input(e){
   if(modalOpen())return;
+  if(!$('signin').classList.contains('hide'))return;
   if(e.target.closest&&e.target.closest('button,.panel'))return;
   e.preventDefault();
   if(state==='ready')begin('endless');else if(state==='play')pulse();
@@ -391,6 +402,7 @@ $('wrap').addEventListener('pointerdown',input);
 addEventListener('keydown',e=>{
   if(e.code!=='Space'&&e.code!=='ArrowUp')return;
   if(modalOpen())return;
+  if(!$('signin').classList.contains('hide'))return;
   if(document.activeElement&&document.activeElement.tagName==='BUTTON'&&state!=='play')return;
   e.preventDefault();
   if(state==='play')pulse();else if(state==='ready'||($('over').classList.contains('hide')===false))begin();
@@ -1064,15 +1076,22 @@ function signIn(){
   auth.signInWithPopup(p).catch(e=>{
     const c=e&&e.code||'';
     if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment')auth.signInWithRedirect(p);
-    else if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request'){$('fStatus').textContent='Sign-in didn\u2019t finish ('+c.replace('auth/','')+'). Try again.';}
+    else if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request'){const m='Sign-in didn\u2019t finish ('+c.replace('auth/','')+'). Try again.';$('fStatus').textContent=m;$('siMsg').textContent=m;}
   });
 }
+let gateDone=false;
+function showHome(){if(gateDone)return;gateDone=true;$('signin').classList.add('hide');$('start').classList.remove('hide');idleAt=-1;}
+function showGate(){if(gateDone)return;$('signin').classList.remove('hide');}
+$('siGo').addEventListener('click',()=>{if(!auth){showHome();return;}$('siMsg').textContent='Opening Google sign-in\u2026';signIn();});
+$('siSkip').addEventListener('click',showHome);
+setTimeout(()=>{if(!gateDone&&$('signin').classList.contains('hide'))showGate();},2500);
 function fbInit(){
-  if(!window.firebase||firebaseConfig.apiKey.indexOf('PASTE')===0){fFail=true;renderFriends();return;}
-  try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}catch(e){fFail=true;db=null;renderFriends();return;}
+  if(!window.firebase||firebaseConfig.apiKey.indexOf('PASTE')===0){fFail=true;renderFriends();showHome();return;}
+  try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}catch(e){fFail=true;db=null;renderFriends();showHome();return;}
   auth.getRedirectResult().catch(()=>{});
   statInc({sessions:1});
   auth.onAuthStateChanged(u=>{
+    if(u)showHome();else showGate();
     authUser=u;myId=u?u.uid:null;fReady=false;players=[];remoteBest=null;myDoc=null;myReady=false;
     if(unsub){unsub();unsub=null;}
     if(mySub){mySub();mySub=null;}
