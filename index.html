@@ -131,7 +131,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <p id="seasonTip" class="hide"></p>
       <p id="friendTip" class="tip hide" style="color:var(--lime);opacity:1;font-weight:700"></p>
       <p id="who"></p>
-      <p class="tip" id="tapTip">Tap or press space to swim up. One life only. Catch glowing plankton as you go.</p>
+      <p class="tip" id="tapTip">Press Play, then tap to swim up. One life only. Catch glowing plankton as you go.</p>
       <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button><button id="weekly">Weekly cup</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
       <p class="tip" id="weekTip"></p>
@@ -405,7 +405,7 @@ function input(e){
   if(!$('signin').classList.contains('hide'))return;
   if(e.target.closest&&e.target.closest('button,.panel'))return;
   e.preventDefault();
-  if(state==='ready')begin('endless');else if(state==='play')pulse();
+  if(state==='play')pulse();
   else if(state==='over'&&!$('over').classList.contains('hide')&&performance.now()-overAt>350)begin();
 }
 let overAt=0;
@@ -1103,7 +1103,8 @@ const useBack=true;
 let armed=false,weak=false;
 const arm=g=>{if(armed&&!(g&&weak))return;try{history.pushState({jd:'guard'},'');armed=true;weak=!g;}catch(e){}};
 if(useBack){
-  addEventListener('pointerdown',()=>{if($('exModal').classList.contains('hide'))arm(true);},true);
+  // A phone tap only counts as a user action when the finger lifts, so arm on release and click.
+  for(const ev of ['pointerup','touchend','click'])addEventListener(ev,()=>{if($('exModal').classList.contains('hide'))arm(true);},true);
   addEventListener('keydown',e=>{if(e.key!=='Escape'&&$('exModal').classList.contains('hide'))arm(true);},true);
   addEventListener('popstate',()=>{
     armed=false;weak=false;
