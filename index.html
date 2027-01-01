@@ -163,7 +163,8 @@ tr.me td{background:rgba(255,122,198,.15)}
     <div class="panel box">
       <h2>Leave Jelly Drift?</h2>
       <p>Your scores are saved. Come back for tomorrow's reef!</p>
-      <div class="row"><button class="alt" id="exNo">Keep playing</button><button id="exYes">Leave</button></div>
+      <p><b>Press back again to leave.</b></p>
+      <div class="row"><button id="exNo">Keep playing</button></div>
     </div>
   </div>
 
@@ -1098,18 +1099,20 @@ $('rate1').addEventListener('click',rateNow);$('rate2').addEventListener('click'
 function maybeAskRate(){let rated=false,games=0;try{rated=localStorage.getItem('jdRated')==='1';games=(JSON.parse(localStorage.getItem('jdLife')||'{}').games)||0;}catch(e){}
   $('rateAsk').classList.toggle('hide',!(inApp&&!rated&&mode==='daily'&&games>=3));}
 const useBack=true;
-let leaving=false;
-if(useBack){try{history.replaceState({jd:'root'},'');history.pushState({jd:'guard'},'');}catch(e){}
+// Chrome skips history entries added without a tap, so the guard is only added on a real tap.
+let armed=false,weak=false;
+const arm=g=>{if(armed&&!(g&&weak))return;try{history.pushState({jd:'guard'},'');armed=true;weak=!g;}catch(e){}};
+if(useBack){
+  addEventListener('pointerdown',()=>{if($('exModal').classList.contains('hide'))arm(true);},true);
+  addEventListener('keydown',e=>{if(e.key!=='Escape'&&$('exModal').classList.contains('hide'))arm(true);},true);
   addEventListener('popstate',()=>{
-    if(leaving)return;
-    const guard=()=>{try{history.pushState({jd:'guard'},'');}catch(e){}};
-    if(!$('exModal').classList.contains('hide')){$('exModal').classList.add('hide');guard();return;}
-    for(const [m,b] of [['crModal','closeCr'],['awModal','closeAw'],['shModal','closeSh'],['scModal','closeSc']])if(!$(m).classList.contains('hide')){$(b).click();guard();return;}
-    if(state!=='ready'){goHome();guard();return;}
-    $('exModal').classList.remove('hide');guard();
+    armed=false;weak=false;
+    if(!$('exModal').classList.contains('hide')){$('exModal').classList.add('hide');return;}
+    for(const [m,b] of [['crModal','closeCr'],['awModal','closeAw'],['shModal','closeSh'],['scModal','closeSc']])if(!$(m).classList.contains('hide')){$(b).click();arm();return;}
+    if(state!=='ready'){goHome();arm();return;}
+    $('exModal').classList.remove('hide');
   });
-  $('exNo').addEventListener('click',()=>$('exModal').classList.add('hide'));
-  $('exYes').addEventListener('click',()=>{leaving=true;$('exModal').classList.add('hide');history.go(-2);});
+  $('exNo').addEventListener('click',()=>{$('exModal').classList.add('hide');arm(true);});
 }
 let gateDone=false;
 function showHome(){if(gateDone)return;gateDone=true;$('signin').classList.add('hide');$('start').classList.remove('hide');idleAt=-1;}
