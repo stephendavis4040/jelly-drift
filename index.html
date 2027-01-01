@@ -135,7 +135,7 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div class="row"><button id="play">Play</button><button id="daily">Daily dive</button><button id="weekly">Weekly cup</button></div>
       <p class="tip" id="dailyTip">Same reef for everyone today. Beat your friends!</p>
       <p class="tip" id="weekTip"></p>
-      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Goals</button><button class="alt" id="openSc1">Scores</button></div>
+      <div class="row"><button class="alt" id="openCr1">Creatures</button><button class="alt" id="openAw1">Goals</button><button class="alt" id="openSc1">Scores</button><button class="alt hide" id="rate1">⭐ Rate</button></div>
       <p id="testerTip" style="margin:4px 0 0"><a href="test/" style="color:var(--lime);font-weight:700;display:inline-block;padding:6px 4px">Got Android? Become a tester</a></p>
     </div>
   </div>
@@ -154,7 +154,16 @@ tr.me td{background:rgba(255,122,198,.15)}
       <div class="row"><button id="again">Swim again</button><button class="alt" id="share">Challenge a friend</button></div>
       
       <div class="row"><button class="alt" id="openCr2">Creatures</button><button class="alt" id="openAw2">Goals</button><button class="alt" id="openSc2">Scores</button><button class="alt" id="menuBtn">Main menu</button></div>
+      <p class="tip hide" id="rateAsk" style="margin-top:10px">Enjoying Jelly Drift? <button type="button" class="linkish" id="rate2">⭐ Rate it on Google Play</button></p>
       <button type="button" class="linkish hide" id="ownGame">Back to my own game</button>
+    </div>
+  </div>
+
+  <div class="modal hide" id="exModal">
+    <div class="panel box">
+      <h2>Leave Jelly Drift?</h2>
+      <p>Your scores are saved. Come back for tomorrow's reef!</p>
+      <div class="row"><button class="alt" id="exNo">Keep playing</button><button id="exYes">Leave</button></div>
     </div>
   </div>
 
@@ -366,7 +375,7 @@ function spawnReef(){
   nextX+=210;
 }
 
-const modalOpen=()=>['crModal','scModal','shModal','awModal'].some(id=>!$(id).classList.contains('hide'));
+const modalOpen=()=>['crModal','scModal','shModal','awModal','exModal'].some(id=>!$(id).classList.contains('hide'));
 const SEED_RE=/^(\d{4}-\d{2}-\d{2}|week-\d{4}-W\d{2}|e-[a-z0-9]{4,12})$/;
 function seedTheme(r){if(/^\d{4}-/.test(r))return dailyTheme(r);if(r.indexOf('week-')===0)return weekTheme(r.slice(5));return endlessTheme();}
 function begin(m){
@@ -500,7 +509,7 @@ function die(cause){
     {const tl=$('tipLine');if((+life.games||0)>5){tl.textContent='\u{1F4A1} Tip: '+pickTip(cause);tl.classList.add('hint');}else{tl.textContent='Tap anywhere outside this box to dive again';tl.classList.remove('hint');}}
     $('misMsg').textContent=[medalTxt,mis.all&&mis.fresh.length?'\u{1F3AF} All 3 missions done today!':mis.fresh.length?'\u{1F3AF} Mission done: '+mis.fresh.map(m=>m.text).join(', '):''].filter(Boolean).join('\n');updGoals();
     makeCard();
-    $('over').classList.remove('hide');overAt=performance.now();
+    $('over').classList.remove('hide');overAt=performance.now();maybeAskRate();
   },450);
 }
 let lastRun=null,toast='',toastT=0;
@@ -1080,6 +1089,28 @@ function signIn(){
     else if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request'){const m='Sign-in didn\u2019t finish ('+c.replace('auth/','')+'). Try again.';$('fStatus').textContent=m;$('siMsg').textContent=m;}
   });
 }
+/* ---- Android app: rate button + back button handling ---- */
+const PLAY_URL='https://play.google.com/store/apps/details?id=com.stephendavis.jellydrift';
+const inApp=(()=>{try{if(document.referrer.indexOf('android-app://')===0)localStorage.setItem('jdApp','1');return localStorage.getItem('jdApp')==='1';}catch(e){return false;}})();
+function rateNow(){try{localStorage.setItem('jdRated','1');}catch(e){}$('rateAsk').classList.add('hide');window.open(PLAY_URL,'_blank');}
+if(inApp){$('rate1').classList.remove('hide');$('testerTip').classList.add('hide');}
+$('rate1').addEventListener('click',rateNow);$('rate2').addEventListener('click',rateNow);
+function maybeAskRate(){let rated=false,games=0;try{rated=localStorage.getItem('jdRated')==='1';games=(JSON.parse(localStorage.getItem('jdLife')||'{}').games)||0;}catch(e){}
+  $('rateAsk').classList.toggle('hide',!(inApp&&!rated&&mode==='daily'&&games>=3));}
+const useBack=true;
+let leaving=false;
+if(useBack){try{history.replaceState({jd:'root'},'');history.pushState({jd:'guard'},'');}catch(e){}
+  addEventListener('popstate',()=>{
+    if(leaving)return;
+    const guard=()=>{try{history.pushState({jd:'guard'},'');}catch(e){}};
+    if(!$('exModal').classList.contains('hide')){$('exModal').classList.add('hide');guard();return;}
+    for(const [m,b] of [['crModal','closeCr'],['awModal','closeAw'],['shModal','closeSh'],['scModal','closeSc']])if(!$(m).classList.contains('hide')){$(b).click();guard();return;}
+    if(state!=='ready'){goHome();guard();return;}
+    $('exModal').classList.remove('hide');guard();
+  });
+  $('exNo').addEventListener('click',()=>$('exModal').classList.add('hide'));
+  $('exYes').addEventListener('click',()=>{leaving=true;$('exModal').classList.add('hide');history.go(-2);});
+}
 let gateDone=false;
 function showHome(){if(gateDone)return;gateDone=true;$('signin').classList.add('hide');$('start').classList.remove('hide');idleAt=-1;}
 function showGate(){if(gateDone)return;$('signin').classList.remove('hide');}
@@ -1192,12 +1223,6 @@ updWho();updDailyTip();updWeekTip();updSeasonTip();updGoals();
 fbInit();
 // Android back: close a pop-up first, then go to the start screen, and only then leave the app.
 function goHome(){state='ready';mode='endless';twistK='';TH=endlessTheme();reset();$('over').classList.add('hide');$('score').classList.add('hide');$('chips').classList.add('hide');$('start').classList.remove('hide');updDailyTip();updWeekTip();showChal();}
-try{history.pushState({jd:1},'');}catch(e){}
-addEventListener('popstate',()=>{
-  const open=['crModal','scModal','shModal','awModal'].filter(id=>!$(id).classList.contains('hide'));
-  if(open.length){open.forEach(id=>$(id).classList.add('hide'));try{history.pushState({jd:1},'');}catch(e){}return;}
-  if(state!=='ready'){goHome();try{history.pushState({jd:1},'');}catch(e){}return;}
-});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let last=performance.now();
 const STEP=1/120;let acc=0;
